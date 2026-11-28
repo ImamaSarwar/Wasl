@@ -1,14 +1,17 @@
 # Wasl handoff: start here
 
-Written 2026-11-23 so a new chat can pick up the project with nothing lost.
+Updated 2026-11-28 so a new chat can pick the project up with nothing lost. It replaces the 2026-11-23 version.
 
 ## What this is
-Wasl (Quran Root Explorer) for **Surah Al-Mulk (67)**. Course project for GenAI (AI-4009, FAST-NUCES). Pure Product track; the final deliverable is a system demonstration paper. Supervisor: Dr. Akhtar Jamil.
+Wasl (Quran Root Explorer) for **Surah Al-Mulk (67)**. Course project for GenAI (AI-4009, FAST-NUCES). Pure Product track; the final deliverable is a system demonstration paper plus a live demo. Supervisor: Dr. Akhtar Jamil.
 
 - **Huzaifa** (huzaifastarburst27@gmail.com, git `HuzaM1001`): owns the RAG / LLM part. This is the user in the chat.
-- **Imama Sarwar**: owns data, backend, frontend, learning mode, dashboard, deployment. Repo: https://github.com/ImamaSarwar/Wasl
+- **Imama Sarwar**: owns data, backend, frontend, learning mode, quiz, Root Tutor, dashboard, deployment. Repo: https://github.com/ImamaSarwar/Wasl
 
-Assignment 3 (the "AI Evaluation Slides or Dashboard" requirement) has been **submitted**. The main deadline is much later, so quality beats speed.
+Assignment 3 (the "AI Evaluation Slides or Dashboard") is **submitted**, including the cost slide. The main deadline is far away, so quality beats speed.
+
+## Where things stand (one paragraph)
+The RAG + LLM pipeline is functionally complete and tested (253 tests): scope gates, a resolver with approximate spelling, root/concept/semantic evidence from SQLite, a three-zone MiniLM retriever, optional Gemini wording, a verifier, and a database-only fallback. The evaluation is done and committed: five-system comparison on 170 questions, a 32-question AI-written fresh set, a retriever comparison, and a 480-draft verifier fault set. What is still missing is the **hand-rated unsupported-claim rate** (a rating sheet and scorer are built; the rating itself is not done), a **human-written fresh test batch** from Imama, and the final proposal/paper/slide updates (deferred on purpose by the user).
 
 ## Files in this handoff
 | File | What it holds |
@@ -18,12 +21,12 @@ Assignment 3 (the "AI Evaluation Slides or Dashboard" requirement) has been **su
 | `03_CODE_FILES_AND_WORKFLOW.md` | Every file and patch, tests, commands, git workflow |
 | `04_EVALUATION_RESULTS.md` | Test sets, all measured numbers, error analysis, targets |
 | `05_NEXT_STEPS.md` | Prioritised roadmap, known issues, open questions |
-| `06_DELIVERABLES_AND_DECISIONS.md` | Proposal docx, slide decks, decisions, bugs already fixed |
+| `06_DELIVERABLES_AND_DECISIONS.md` | Proposal, decks, decisions, bugs already fixed, lessons |
 
-## Honest caveat
-These notes were written from my own running summary of the chat. Exact numbers come from the final comparison run (run 2) the user pasted. Command flags are listed from memory of the code: run `python -m eval.run_baselines --help` (and the same for other scripts) before relying on a flag. The full old transcript, if still available in the old session, is at `/root/.claude/projects/-home-claude/0ea9e425-98cb-5495-9c22-a0f6547613e1.jsonl`.
+## Honest caveats
+- Numbers in `04` were pasted by the user from real runs (the exact figures are in `eval/results/*.json` on the user's machine, which is git-ignored). Nothing was run against Gemini from the assistant's sandbox.
+- Flags are listed from the code; run `python -m eval.run_baselines --help` (and the same for other scripts) before relying on one.
+- The assistant has not reviewed Imama's Root Tutor (`rag/tutor.py`, `rag/tutor_verify.py`) or quiz feedback (`rag/quiz_feedback.py`) in depth; they exist with their own tests and verifier.
 
 ## Paste this as the first message in the new chat
-> I am Huzaifa, continuing the Wasl project (Quran Root Explorer, Surah Al-Mulk, GenAI course AI-4009). I own the RAG/LLM part; Imama Sarwar owns data, backend, frontend and deployment (repo ImamaSarwar/Wasl). Assignment 3 is submitted. I am attaching handoff notes 00–06. Please read them all first, then confirm the state in five lines and start on the first item in `05_NEXT_STEPS.md`. I use PowerShell and VS Code, commit via VS Code in one combined message, and want baby-step Hinglish instructions. Never put my API key in chat, commits or screenshots.
-
-Also attach in the new chat, if you can: the latest `eval/results/*.json`, the proposal docx, and the repo (or tell the assistant to add `ImamaSarwar/Wasl` as a repo).
+> I am Huzaifa, continuing the Wasl project (Quran Root Explorer, Surah Al-Mulk, GenAI course AI-4009). I own the RAG/LLM part; Imama Sarwar owns data, backend, frontend and deployment (repo ImamaSarwar/Wasl). Assignment 3 is submitted. I am attaching handoff notes 00–06 and the current repo zip. Please read them all first, then confirm the state in five lines and start on the first item in `05_NEXT_STEPS.md`. I use PowerShell and VS Code, commit via VS Code in one combined message, and want plain English with copyable code blocks. Never put my API key in chat, commits or screenshots.

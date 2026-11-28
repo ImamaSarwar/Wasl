@@ -1,62 +1,61 @@
 # Evaluation: sets, numbers, errors, targets
 
+All numbers below were pasted by the user from local runs (MiniLM, `gemini-3.5-flash-lite` unless stated). Raw files: `eval/results/*.json` on the user's machine.
+
 ## Test sets
 | Set | Size | Notes |
 |---|---|---|
-| `eval/questions.jsonl` (hand) | 130 | 45 semantic, 36 no_match, 22 out_of_scope, 10 single_root, 7 meaning, 6 compare, 4 concept. Includes my 51 dev questions (m09–m33, o05–o14, n07–n22) and Imama's i01–i46 |
+| `eval/questions.jsonl` (hand) | 130 | 45 semantic, 36 no_match, 22 out_of_scope, 10 single_root, 7 meaning, 6 compare, 4 concept. Includes the user's 51 dev questions and Imama's i01–i46. **All dev data now** (tuned on). |
 | `eval/generated.jsonl` | 125 | split `gen`, from the DB, seed 67 |
-| Comparison run | 170 | 67 root/word, 45 meaning search, 58 must-refuse; sampled from both sets |
-| Held-out round 1 | 62 | Imama's questions at the time; **now consumed by tuning** |
+| Comparison run | 170 | 67 root/word, 45 meaning search, 58 must-refuse; sampled from both sets (`--with-generated --generated-sample 40`) |
+| `eval/fresh.jsonl` | 32 | AI-written (by the assistant) on 2026-11-28, run ONCE, then used to fix 3 resolver misses, so it is **dev data now**. 15 root/word, 9 meaning, 8 must-refuse. Caveat: the author knows the system; at creation the offline hybrid_db system was run once on it (5 failures seen: f08, f11, f12, f17, f26) and nothing was changed in response before the LLM run. |
 
-Rule: any question used for tuning counts as dev. A fresh batch from Imama is needed for another honest test.
+Rule: any question used for tuning, or whose failures were seen and then fixed, counts as dev. A **human-written** batch nobody has run is still needed for an honest held-out number.
 
 ## Five systems compared
 `prompt_only` (Gemini, no retrieval), `semantic_only` (MiniLM), `exact_only` (exact root lookup), `hybrid_db` (lookup plus MiniLM, database answer), `hybrid_llm` (Wasl: same plus Gemini, verifier, DB fallback).
 
-## Final comparison (run 2, the cleanest). 170 questions, MiniLM, gemini-3.5-flash-lite
-| System | Root P | Root R | Meaning hit@3 | Refusals ok | False refusals |
+## Latest dev run (170 questions, after TOP_K_LLM=5 and prompt rule 10, before the gloss/resolver patches)
+hybrid_llm: root precision 0.98 [0.95–1.00], recall 0.97 [0.93–1.00]; meaning-search hit 39/45 = 0.87 [0.74–0.94], precision 0.82; counts right 50/50; refusals correct 58/58 [0.94–1.00]; false refusals 6/112 = 0.05 [0.02–0.11]; latency median 1.08 s, p95 1.80 s; 126 calls, 131,761 tokens in, 16,424 out.
+For comparison, run 3 (before these changes, per the commit message): root P 0.98 / R 0.95, counts 50/50, refusals 58/58, false refusals 8/112 (7%), p95 9.43 s. Run 2 (earlier): root 0.92/0.89, meaning hit 36/45, false refusals 12/112 (11%), p95 9.70 s (503 retry waits).
+Earlier five-system table (run 2): prompt_only root P 0.70 / R 0.56, meaning 42/45 = 0.93, refusals 50/58, false refusals 10/112; semantic_only root 0.04/0.01, meaning 35/45, refusals 42/58, false refusals 67/112; exact_only 0.94/0.94, meaning 22/45; hybrid_db 0.94/0.94, meaning 35/45, refusals 54/58, false refusals 8/112. exact and hybrid_db scores are partly by construction (labels come from the same database).
+Failures in the latest dev run: over-refusals m03, m18, i08 (i08 should be relabelled "expected refuse"), i36 (label disputed); retrieval misses m17, m33, m22; fallbacks k02 (verifier gloss bug, FIXED by `wasl-gloss-match`) and g016 (model invented the transliteration "fūād"; correct rejection).
+
+## Fresh set (32 questions, run once)
+| System | Root P / R | Meaning hit | Counts | Refusals ok | False refusals |
 |---|---|---|---|---|---|
-| prompt_only | 0.70 [0.61–0.79] | 0.56 [0.47–0.66] | 42/45 = 0.93 [0.82–0.98] | 50/58 = 0.86 | 10/112 = 0.09 |
-| semantic_only | 0.04 | 0.01 | 35/45 = 0.78 [0.64–0.87] | 42/58 = 0.72 | 67/112 = 0.60 |
-| exact_only | 0.94 | 0.94 | 22/45 = 0.49 | 46/58 = 0.79 | 24/112 = 0.21 |
-| hybrid_db | 0.94 | 0.94 | 35/45 = 0.78 | 54/58 = 0.93 | 8/112 = 0.07 |
-| hybrid_llm | 0.92 [0.85–0.98] | 0.89 [0.82–0.96] | 36/45 = 0.80 [0.66–0.89] | 58/58 = 1.00 [0.94–1.00] | 12/112 = 0.11 [0.06–0.18] |
+| hybrid_llm | 0.87 / 0.87 | 8/9 | 8/8 | 8/8 | 3/24 = 0.12 [0.04–0.31] |
+| prompt_only | 0.87 / 0.82 | 9/9 | 0 stated | 7/8 | 0/24 |
+| hybrid_db | 0.87 / 0.87 | 9/9 (precision 0.28) | 8/8 | 7/8 | 2/24 |
+hybrid_llm latency median 1.21 s, p95 4.27 s; 26 calls, 27,561 in / 2,642 out. Differences between systems are inside the confidence intervals; do not claim Wasl beats prompt-only here. Failures: f08, f11, f12 (resolver, FIXED afterwards by `wasl-resolver-spellings`), f24 (LLM over-refusal, same pattern as m25).
 
-Counts right: prompt_only 0/2; exact_only 47/47; hybrid_db 47/47; hybrid_llm 46/46. hybrid_llm meaning precision 0.78.
-Honest framing: exact and hybrid_db scores are partly by construction (labels come from the same database). Prompt-only beats the hybrid on meaning search but loses on roots, counts, refusals and verifiability.
+## Retriever comparison (`scripts/compare_retrievers.py`, 45 meaning questions, dev data)
+| Variant | hit@1 | hit@3 | hit@5 | MRR | must-refuse answered (>=0.38 / >=0.28 of 36) |
+|---|---|---|---|---|---|
+| translation only (current) | 36/45 | 40/45 | 43/45 | 0.86 | 3 / 15 |
+| + word glosses | 35/45 | 40/45 | 42/45 | 0.85 | 3 / 11 |
+| RRF with TF-IDF | 36/45 | 40/45 | 40/45 | 0.85 | 3 / 15 |
+| + glosses + RRF | 35/45 | 40/45 | 40/45 | 0.84 | 3 / 11 |
+Decision: keep translation-only; send 5 candidates to the LLM (`TOP_K_LLM`). Still missed at top 3: m14 (rank 5), m17 (4), m22 (13), m28 (4), m33 (28). m22 and m33 are vocabulary mismatches ("faculties" vs hearing/vision/hearts; "who asks the people of Hell" vs "its keepers ask them") and are left as documented limitations rather than patched with phrase hacks.
 
-## Latency, tokens, cost (hybrid_llm)
-- Median 1.22 s, p95 9.70 s (includes 503 retry waits). prompt_only: median 1.86 s, p95 16.64 s.
-- 123 calls, 110,848 tokens in, 15,063 out (about 900 in and 122 out per call). prompt_only: 170 calls, 13,948 in, 4,909 out, only 97/170 measured.
-- One provider error (g037, 503, fell back to the database).
-- **Cost: no dollar figure exists.** The run was not given prices. Set `LLM_PRICE_IN_PER_M` and `LLM_PRICE_OUT_PER_M` (real current prices, do not guess) and rerun. The runs used the free tier.
+## Verifier fault set (`eval/run_verifier.py`)
+480 drafts: 123 good, 357 faulty over 15 fault kinds. Caught 357/357 = 1.00 [0.99–1.00]; good drafts wrongly rejected 0/123. These faults are synthetic and the verifier was built for them: report as "by construction", not as real-world recall.
 
-## Error analysis (hybrid_llm): 14 failures
-| Cause | n | Ids |
-|---|---|---|
-| Word not recognised (rough transliteration) | 4 | i35 (mubtala/balaa), i44 (biyadih), i45 (Jahar), i46 (Tibaka) |
-| Retrieval missed, refusal defensible | 4 | m14, m17, m22, m33 |
-| LLM refused although evidence present (real over-refusal) | 3 | m18, m25, i01 |
-| Interpretive question refused | 1 | i08 |
-| Wrong route | 1 | i10 |
-| Label disputed (qiyamat not in the surah; refusal is right) | 1 | i36 |
-
-Debug output for m18 and m25 showed Gemini refusing even though ayah 20/25 was in the evidence.
-
-## Held-out round 1 (Imama's questions, MiniLM, before the final fixes)
-51/62 pass; routing 28/35; root accuracy 15/19; refusals 24/27; false refusals 6/35 (17%); hit@3 12/14 through the pipeline. Retriever alone: P@1 0.94, MRR 0.97, hit@3 16/16.
+## Held-out round 1 (Imama's questions, before the final fixes; now consumed)
+51/62 pass; routing 28/35; root accuracy 15/19; refusals 24/27; false refusals 6/35 (17%); hit@3 12/14 through the pipeline.
 
 ## Proposal targets vs measured
 | Target | Goal | Measured | Status |
 |---|---|---|---|
-| Routing | ≥90% | 80% held-out | Not met |
-| Root accuracy | ≥90% | 79% held-out (0.92/0.89 on comparison, dev data) | Not met |
-| False refusals | ≤10% | 11% [6–18%] | Borderline |
-| p95 latency | <5 s | 9.7 s | Not met |
+| Routing | >=90% | 80% on held-out round 1 (not re-measured on a clean set) | Not shown |
+| Root accuracy | >=90% | 0.98/0.97 on the 170 dev run; 0.87 on the fresh set (n=15) | Dev yes, fresh no, CIs wide |
+| False refusals | <=10% | 5% [2–11] dev; 12% [4–31] fresh | Borderline |
+| p95 latency | <5 s | 1.80 s dev, 4.27 s fresh, but 9.4–9.7 s in earlier runs with 503 retries | Depends on provider health |
 | Invalid citations | 0 | 0 | Met |
-
-Not measured yet: unsupported-claim rate; counts-right for prompt-only has only 2 data points.
+| Unsupported-claim rate | (promised) | **not measured yet** | Rating sheet built, rating pending |
+Never claim the held-out numbers support the proposal targets without these caveats.
 
 ## Earlier results worth remembering
-- TF-IDF dev: 31/33; MiniLM dev: 32/33; LLM run: 22 verified, 1 fallback (after verifier fix).
-- Generated gate checks and threshold sweeps picked the 0.38 / 0.28 MiniLM values.
+- TF-IDF dev: 31/33; MiniLM dev: 32/33; threshold sweeps picked the 0.38 / 0.28 MiniLM values.
+- Retriever alone on Imama's held-out set: P@1 0.94, MRR 0.97, hit@3 16/16.
+- `gemini-3.6-flash` run on 49 semantic/concept questions: hit 39/45, false refusals 5/49, but median 12.07 s, p95 58.54 s and 3 timeouts. Not recommended for the demo.

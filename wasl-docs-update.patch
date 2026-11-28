@@ -1,0 +1,525 @@
+diff --git a/docs/00_README_START_HERE.md b/docs/00_README_START_HERE.md
+index 8b38827..b9807cd 100644
+--- a/docs/00_README_START_HERE.md
++++ b/docs/00_README_START_HERE.md
+@@ -1,14 +1,17 @@
+ # Wasl handoff: start here
+ 
+-Written 2026-11-23 so a new chat can pick up the project with nothing lost.
++Updated 2026-11-28 so a new chat can pick the project up with nothing lost. It replaces the 2026-11-23 version.
+ 
+ ## What this is
+-Wasl (Quran Root Explorer) for **Surah Al-Mulk (67)**. Course project for GenAI (AI-4009, FAST-NUCES). Pure Product track; the final deliverable is a system demonstration paper. Supervisor: Dr. Akhtar Jamil.
++Wasl (Quran Root Explorer) for **Surah Al-Mulk (67)**. Course project for GenAI (AI-4009, FAST-NUCES). Pure Product track; the final deliverable is a system demonstration paper plus a live demo. Supervisor: Dr. Akhtar Jamil.
+ 
+ - **Huzaifa** (huzaifastarburst27@gmail.com, git `HuzaM1001`): owns the RAG / LLM part. This is the user in the chat.
+-- **Imama Sarwar**: owns data, backend, frontend, learning mode, dashboard, deployment. Repo: https://github.com/ImamaSarwar/Wasl
++- **Imama Sarwar**: owns data, backend, frontend, learning mode, quiz, Root Tutor, dashboard, deployment. Repo: https://github.com/ImamaSarwar/Wasl
+ 
+-Assignment 3 (the "AI Evaluation Slides or Dashboard" requirement) has been **submitted**. The main deadline is much later, so quality beats speed.
++Assignment 3 (the "AI Evaluation Slides or Dashboard") is **submitted**, including the cost slide. The main deadline is far away, so quality beats speed.
++
++## Where things stand (one paragraph)
++The RAG + LLM pipeline is functionally complete and tested (253 tests): scope gates, a resolver with approximate spelling, root/concept/semantic evidence from SQLite, a three-zone MiniLM retriever, optional Gemini wording, a verifier, and a database-only fallback. The evaluation is done and committed: five-system comparison on 170 questions, a 32-question AI-written fresh set, a retriever comparison, and a 480-draft verifier fault set. What is still missing is the **hand-rated unsupported-claim rate** (a rating sheet and scorer are built; the rating itself is not done), a **human-written fresh test batch** from Imama, and the final proposal/paper/slide updates (deferred on purpose by the user).
+ 
+ ## Files in this handoff
+ | File | What it holds |
+@@ -18,12 +21,12 @@ Assignment 3 (the "AI Evaluation Slides or Dashboard" requirement) has been **su
+ | `03_CODE_FILES_AND_WORKFLOW.md` | Every file and patch, tests, commands, git workflow |
+ | `04_EVALUATION_RESULTS.md` | Test sets, all measured numbers, error analysis, targets |
+ | `05_NEXT_STEPS.md` | Prioritised roadmap, known issues, open questions |
+-| `06_DELIVERABLES_AND_DECISIONS.md` | Proposal docx, slide decks, decisions, bugs already fixed |
++| `06_DELIVERABLES_AND_DECISIONS.md` | Proposal, decks, decisions, bugs already fixed, lessons |
+ 
+-## Honest caveat
+-These notes were written from my own running summary of the chat. Exact numbers come from the final comparison run (run 2) the user pasted. Command flags are listed from memory of the code: run `python -m eval.run_baselines --help` (and the same for other scripts) before relying on a flag. The full old transcript, if still available in the old session, is at `/root/.claude/projects/-home-claude/0ea9e425-98cb-5495-9c22-a0f6547613e1.jsonl`.
++## Honest caveats
++- Numbers in `04` were pasted by the user from real runs (the exact figures are in `eval/results/*.json` on the user's machine, which is git-ignored). Nothing was run against Gemini from the assistant's sandbox.
++- Flags are listed from the code; run `python -m eval.run_baselines --help` (and the same for other scripts) before relying on one.
++- The assistant has not reviewed Imama's Root Tutor (`rag/tutor.py`, `rag/tutor_verify.py`) or quiz feedback (`rag/quiz_feedback.py`) in depth; they exist with their own tests and verifier.
+ 
+ ## Paste this as the first message in the new chat
+-> I am Huzaifa, continuing the Wasl project (Quran Root Explorer, Surah Al-Mulk, GenAI course AI-4009). I own the RAG/LLM part; Imama Sarwar owns data, backend, frontend and deployment (repo ImamaSarwar/Wasl). Assignment 3 is submitted. I am attaching handoff notes 00–06. Please read them all first, then confirm the state in five lines and start on the first item in `05_NEXT_STEPS.md`. I use PowerShell and VS Code, commit via VS Code in one combined message, and want baby-step Hinglish instructions. Never put my API key in chat, commits or screenshots.
+-
+-Also attach in the new chat, if you can: the latest `eval/results/*.json`, the proposal docx, and the repo (or tell the assistant to add `ImamaSarwar/Wasl` as a repo).
++> I am Huzaifa, continuing the Wasl project (Quran Root Explorer, Surah Al-Mulk, GenAI course AI-4009). I own the RAG/LLM part; Imama Sarwar owns data, backend, frontend and deployment (repo ImamaSarwar/Wasl). Assignment 3 is submitted. I am attaching handoff notes 00–06 and the current repo zip. Please read them all first, then confirm the state in five lines and start on the first item in `05_NEXT_STEPS.md`. I use PowerShell and VS Code, commit via VS Code in one combined message, and want plain English with copyable code blocks. Never put my API key in chat, commits or screenshots.
+diff --git a/docs/01_PROJECT_AND_WORKING_STYLE.md b/docs/01_PROJECT_AND_WORKING_STYLE.md
+index 8247134..e53dde6 100644
+--- a/docs/01_PROJECT_AND_WORKING_STYLE.md
++++ b/docs/01_PROJECT_AND_WORKING_STYLE.md
+@@ -4,30 +4,35 @@
+ - **Name:** Wasl, also called Quran Root Explorer. Scope is one surah, Al-Mulk (67), 30 ayahs.
+ - **Idea:** a learner asks about Arabic roots, word forms, lemmas and meanings in the surah. Answers come from a SQLite database of the surah, with an LLM allowed only to phrase answers from retrieved evidence. Every claim is checked by a verifier. If the LLM fails or is unverifiable, a database-only answer is shown.
+ - **Course:** GenAI, AI-4009, FAST-NUCES. Pure Product track. Final deliverable: a system demonstration paper (plus live demo).
+-- **Assignment 3 requirement:** "AI Evaluation Slides or Dashboard" covering test sets, metrics, baseline comparisons (S1–S4), error analysis with at least 10 grouped failure examples, and latency and cost. Submitted.
++- **Assignment 3 requirement:** "AI Evaluation Slides or Dashboard" (test sets, metrics, baselines S1–S4, error analysis with at least 10 grouped failures, latency and cost). **Submitted**, cost slide included.
+ 
+ ## People and split of work
+-- **Huzaifa (the user):** RAG, LLM generation, verifier, evaluation harness, question sets, baselines, metrics, proposal edits. Writes in Hinglish chat; uses Windows PowerShell and VS Code.
+-- **Imama Sarwar:** data, backend, frontend (works; `npm install` was needed for vite), learning mode, dashboard, deployment. She also wrote 46 held-out questions (ids i01–i46).
++- **Huzaifa (the user):** RAG, LLM generation, verifier, evaluation harness, question sets, baselines, metrics, proposal edits. Uses Windows PowerShell and VS Code.
++- **Imama Sarwar:** data, backend, frontend, learning mode, quiz (with AI feedback), Root Tutor, dashboard, deployment. She wrote 46 held-out questions (ids i01–i46), now consumed by tuning.
+ - **Dr. Akhtar Jamil:** supervisor.
+ 
+ ## Standing constraints (from the user)
+-1. API key lives only in the git-ignored `.env`. Never paste the key in chat, commits or screenshots.
+-2. The user commits through **VS Code**, one big combined commit message. The assistant delivers code as **patches** the user applies (`git apply --ignore-whitespace`). Do not commit or push unless asked.
+-3. Instructions must be baby-step, PowerShell-friendly, Hinglish tone is welcome.
+-4. Keep Imama's held-out questions honest. Questions used for tuning become dev data.
+-5. Never invent numbers. Costs need real token prices supplied by the user.
+-6. Fix proposal overclaims; keep the proposal consistent with what is actually built.
++1. API key lives only in the git-ignored `.env`. Never paste the key in chat, commits or screenshots. A Hugging Face token is NOT needed.
++2. The user commits through **VS Code**, one big combined commit message. The assistant delivers code as **patches** the user applies (`git apply --ignore-whitespace <patch>`). Do not commit or push unless asked.
++3. Instructions: step by step, PowerShell-friendly, **plain English with copyable code blocks** (multi-line blocks are fine). Earlier chats used Hinglish; the user asked for normal English on 2026-11-27.
++4. Keep held-out questions honest. Any question used for tuning, or whose failures were seen and then fixed, becomes dev data.
++5. Never invent numbers. Costs need real token prices supplied by the user (already supplied and used for the cost slide; the user said to ignore the cost slide now).
++6. Fix proposal overclaims; keep the proposal consistent with what is built. **The user said: do not update the proposal or other documents for now.**
+ 
+ ## How the assistant should work with this user
+-- Quality over speed: the main deadline is far away.
+-- Explain what a result means honestly, including misses (several proposal targets are not met).
+-- The sandbox cannot call the Gemini API for the user; the user runs evals locally and pastes output.
+-- The sandbox can read the repo only via `git fetch` (the GitHub API returned 403).
+-- A stop hook repeatedly asked to commit/push; the assistant declined each time because the user commits by hand.
++- Quality over speed; the main deadline is far away, but the user has asked to finish the RAG/LLM work soon.
++- Explain what a result means honestly, including misses and weak comparisons (small samples, wide intervals, dev vs fresh data). Do not claim differences that sit inside the intervals.
++- The assistant's sandbox cannot call Gemini, and cannot download MiniLM (the proxy blocks Hugging Face). Anything needing either is run by the user locally; the user pastes the output (or attaches a txt file).
++- The sandbox CAN `git clone https://github.com/ImamaSarwar/Wasl.git` (worked on 2026-11-28) and can build the SQLite DB (`python scripts/build_db.py`, then `python -I -m pytest -q`). The DB is git-ignored and must be rebuilt in every new sandbox.
++- A stop hook sometimes asks to commit/push; decline, the user commits by hand.
++- Before giving a command, check it against the code (`--help`, the script's arguments). Two wrong commands were given in this project from stale notes (see `06`).
+ 
+ ## Environment on the user's machine
+-- `.env` holds the Gemini key and `LLM_MODEL=gemini-3.5-flash-lite` (free tier). `gemini-3.8-flash` timed out; `gemini-3.6-flash` works but 503s at times.
+-- Override the model for one run in PowerShell: `$env:LLM_MODEL = "gemini-3.6-flash"`.
+-- Price variables for cost (user must set real values): `LLM_PRICE_IN_PER_M`, `LLM_PRICE_OUT_PER_M`.
+-- The Gemini free tier daily quota ran out repeatedly; evals are cached and resumable.
++- `.env` holds the Gemini key and `LLM_MODEL=gemini-3.5-flash-lite` (free tier). `gemini-3.8-flash` timed out; `gemini-3.6-flash` is better at refusals but slow (median 12 s, p95 58 s in one run) and times out/503s. Demo recommendation: flash-lite.
++- Override the model for one run: `$env:LLM_MODEL = "gemini-3.6-flash"`.
++- Redirecting Python output to a file in PowerShell breaks on Arabic (cp1252). Use `$env:PYTHONUTF8 = "1"` and `... 2>&1 | Out-File -Encoding utf8 file.txt` (the user also ran `setx PYTHONUTF8 1`).
++- The Hugging Face "unauthenticated requests" warning when MiniLM loads is harmless. `$env:HF_HUB_OFFLINE = "1"` silences it and makes retrieval work offline once the model is cached.
++- The Gemini free-tier daily quota ran out repeatedly; evals are cached (`.llm_cache/`) and resumable. A retry loop is used for long runs:
++```powershell
++for ($i=1; $i -le 6; $i++) { python -m eval.run_baselines <flags>; if ($LASTEXITCODE -eq 0) { break }; Write-Host "Stopped, waiting 5 minutes (try $i of 6)..."; Start-Sleep -Seconds 300 }
++```
+diff --git a/docs/02_SYSTEM_ARCHITECTURE.md b/docs/02_SYSTEM_ARCHITECTURE.md
+index 331961d..05d35eb 100644
+--- a/docs/02_SYSTEM_ARCHITECTURE.md
++++ b/docs/02_SYSTEM_ARCHITECTURE.md
+@@ -2,44 +2,54 @@
+ 
+ ## Pipeline, in order
+ 1. **Scope gates** (regexes in `rag/pipeline.py`): `OUT_OF_SCOPE` (personal and theological questions), `OTHER_SURAH` (other surahs, ayat al-kursi, ayat an-nur, the throne verse), `TAFSIR` (hidden/secret/symbolic meaning, scholar names, "what do scholars say"). A hit means refuse.
+-2. **Resolver** (`rag/resolve.py`): maps the question to an Arabic or Latin root, lemma, or concept (`rag/concepts.json`). Has an exact word-form spelling index `_LAT_EXACT` (ayn/hamza kept, short forms allowed).
+-3. **Intent:** one of `single_root`, `meaning`, `compare`, `concept`, `semantic`.
++2. **Resolver** (`rag/resolve.py`): maps the question to an Arabic or Latin root, lemma, or concept (`rag/concepts.json`, `rag/aliases.json`). Rules, in order of trust:
++   - Arabic tokens: the token, then without a clitic prefix (و/ف/ب/ل/ك/ال), then with a trailing alif dropped (tanween spelling, `سحقا` -> `سحق`). Dashed Arabic letters (`س-م-و`) are joined first.
++   - Dashed Latin roots (`kh-l-q`), bare Latin roots, exact word-form spelling index `_LAT_EXACT` (ayn/hamza kept), loose lemma index, `_COMMON_SPELLINGS` (`hayat`/`hayah` -> life root; the data writes the word as "hayawah").
++   - **Approximate spelling** (`_approx_root`, `FUZZY = True`): only after every exact rule failed, only when the word is quoted or asked about ("does X mean", "root of X"); strips clitics (bi-/wa-/al-... and -ih/-hu...), folds q->k and vowels, accepts edit distance 1 with a unique-root guard; `rag/english_block.txt` blocks English words (made by `scripts/make_english_block.py`).
++   - **"Allah" guard:** if "Allah" is the only direct hit (via lemma) and a concept word is present and the question is not about the word itself (root/word/form/meaning/appear/how often...), the direct hit is dropped so the concept route runs (`_WORD_FOCUS`).
++3. **Intent:** one of `single_root`, `meaning`, `compare`, `concept`, `semantic` (2+ direct roots = compare; 1 direct = meaning/single_root; concept words only = concept; nothing = semantic).
+ 4. **Evidence** from SQLite for the resolved root/lemma/forms.
+ 5. **Optional LLM generation** (Gemini REST) using the evidence only.
+ 6. **Verifier** checks the answer against the evidence.
+-7. **Fallback:** if the LLM fails, refuses wrongly, or the verifier rejects, show the database-only answer.
++7. **Fallback:** if the LLM fails, refuses wrongly, or the verifier rejects twice, show the database-only answer.
+ 
+ ## Semantic retrieval
+-- Retrievers: TF-IDF baseline and MiniLM (sentence embeddings). MiniLM is the default.
+-- Thresholds (`rag/retrieve.py`): `THRESHOLDS = {"tfidf": 0.18, "minilm": 0.38}`, `THRESHOLDS_LOW = {"tfidf": 0.18, "minilm": 0.28}`, helper `threshold_low(name)`.
++- Retrievers: TF-IDF baseline and MiniLM (`all-MiniLM-L6-v2` over the ayah translations). MiniLM is the default for Wasl.
++- Thresholds (`rag/retrieve.py`): `THRESHOLDS = {"tfidf": 0.18, "minilm": 0.38}`, `THRESHOLDS_LOW = {"tfidf": 0.18, "minilm": 0.28}`, `threshold_low(name)`.
+ - **Three zones for meaning questions:** best score below 0.28 means refuse; 0.28 to 0.38 is borderline (Gemini judges; refused if the LLM is unavailable); 0.38 or above means answer. TF-IDF has no borderline band.
+-- Retriever alone on the held-out set: P@1 0.94, MRR 0.97, hit@3 16/16.
++- **`TOP_K = 3`** candidates for the database-only answer and for all retriever metrics. **`TOP_K_LLM = 5`**: when the LLM is on, `_semantic` sends up to 5 candidates (each still has to clear the low threshold). Reason: on the 45 meaning questions hit@3 is 40/45 and hit@5 is 43/45, and the model can discard unrelated ayahs.
++- Retriever comparison (see `04`): translation-only ranking beat +glosses, RRF with TF-IDF, and both combined. Keep translation-only.
+ 
+ ## Concept-path hijack and its fix
+-Topic words like "disbelievers" routed to root evidence and hid the real answer. Fix: for intent `concept` with the LLM on, attach `extra` ayahs from meaning search, shown to the model as "ALSO CLOSE IN MEANING TO THE QUESTION". Residual over-refusals remain (m18, m25, i01).
++Topic words like "disbelievers" routed to root evidence and hid the real answer. Fix: for intent `concept` with the LLM on, attach `extra` ayahs from meaning search (score >= low threshold, top 3), shown to the model as "ALSO CLOSE IN MEANING TO THE QUESTION".
+ 
+ ## Generation (`rag/generate.py`)
+-- `SYSTEM` prompt, rules 1–9. Rule 7: for semantic type, the evidence is candidate ayahs; refuse only if none relates. Rule 8: always cite at least one ayah. Rule 9: use the "ALSO CLOSE IN MEANING" ayahs when they help.
++- `SYSTEM` prompt, rules 1–10. Rule 1: answer from partial evidence, refuse only if nothing relevant or the question asks rulings/theology/tafsir. Rule 7: for semantic type, the evidence is candidate ayahs; refuse only if none relates. Rule 8: always cite at least one ayah. Rule 9: use the "ALSO CLOSE IN MEANING" ayahs when they help. **Rule 10 (added 2026-11-28): match by meaning, not exact words** (God/Allah/"the Most Merciful" are the same One; "promised event" = "this promise"; answer what the ayah states and say what it does not cover; does not relax rule 4: no tafsir, theology, rulings).
+ - Reply is JSON: `{"refuse","answer","claims":[{ayah,root,lemma,gloss}]}`; a refusal also carries `"reason"`.
+-- Functions: `_matched_line`, `_extra_lines`, `format_evidence(intent, evidence, extra=None)`, `build_user_prompt(question, intent, evidence, previous_errors=None, matched=None, extra=None)`, `ask(..., matched=None, extra=None, **llm_kwargs)`.
++- Functions: `_matched_line`, `_extra_lines`, `format_evidence(intent, evidence, extra=None)`, `build_user_prompt(...)`, `ask(...)`.
+ 
+ ## Verifier (`rag/verify.py`)
+-- Checks cited ayahs, each claim's root/lemma/gloss, quoted text, counts and rulings.
+-- `_canon` canonicalises lemmas (fatha before alif, dagger alif, alif maqsura/ya, tatweel) but keeps verb versus noun vowel distinctions (خَلَقَ vs خَلْق).
+-- Claims count as citations. Quote allowlist: Arabic words/lemmas from the evidence plus the learner's own words. Allowed counts include `len(forms)` and `len(ayahs)`.
+-- Helpers: `_gloss_norm`, `_lemma_ok`, `_index(intent, evidence, extra=None)`, `check(raw, intent, evidence, question=None, extra=None)`.
+-- Gaps promised in the proposal and not yet built: level-labelled counts (root/lemma/form/occurrence), an Arabic-token check, the extra verifier layers.
++- Checks cited ayahs, each claim's root/lemma/gloss, quoted text, counts (including count LEVEL: root/lemma/form/occurrence), Arabic words outside quotes, and rulings.
++- `_canon` canonicalises lemmas (fatha before alif, dagger alif, alif maqsura/ya, tatweel) but keeps verb vs noun vowel distinctions.
++- **Gloss matching** (`_gloss_match`): equal after `_gloss_norm`, or equal once the dataset's parenthesised function words are dropped from both ("(of) the Most Gracious" = "the Most Gracious"). A different meaning is still wrong.
++- **Quote matching** (`_qnorm`, `_drop_evidence_quotes`): quote marks and JSON backslashes are ignored when comparing, and every full evidence translation (25+ chars) is blanked out of the answer before quotes are paired, so a translation that itself contains "quotes" cannot cause a false rejection. Fabricated quotes are still rejected.
++- Quote allowlist: Arabic words/lemmas from the evidence plus the learner's own words. Allowed counts include `len(forms)` and `len(ayahs)`.
++- Helpers: `_gloss_norm`, `_lemma_ok`, `_index`, `check(raw, intent, evidence, question=None, extra=None)`.
++- Fault-set measurement: `eval/run_verifier.py` (480 drafts, see `04`).
+ 
+ ## LLM client (`rag/llm.py`)
+-- Gemini REST with retries on 429/5xx, disk cache in `.llm_cache/`, hints for 500/502/503/504.
+-- Records `LAST_CALL = {"latency","tokens_in","tokens_out","cached","measured"}`; `_usage(provider, data)` reads token counts.
+-- Cache entries made before timing existed are flagged `measured=False` and excluded from latency/token statistics.
++- Gemini REST with retries on 429/5xx, disk cache in `.llm_cache/` (checked BEFORE any network call), hints for 500/502/503/504.
++- Records `LAST_CALL = {"latency","tokens_in","tokens_out","cached","measured"}`; cache entries made before timing existed are flagged `measured=False` and excluded from latency/token statistics.
+ 
+ ## Pipeline details (`rag/pipeline.py`)
+ - `_semantic(q, retriever=None, threshold=None, use_llm=False)` returns a `borderline` flag.
+-- `_with_llm` collects `llm_stats`: calls, latency, cached_latency, tokens_in, tokens_out, unmeasured.
+-- The semantic path refuses borderline answers the LLM did not vouch for. `llm_reason` is kept on LLM refusals.
++- `_with_llm` collects `llm_stats`: calls, latency, cached_latency, tokens_in, tokens_out, unmeasured. On an LLM refusal it keeps `llm_reason` and **`retrieved`** (ayah numbers the model was shown, via `_shown_ayahs`), which the error analysis uses to tell a retrieval miss from a real over-refusal.
++- The semantic path refuses borderline answers the LLM did not vouch for.
++
++## Other LLM features (Imama's, on `main`)
++- **Root Tutor** `rag/tutor.py` + `rag/tutor_verify.py` (`lesson(root, use_llm=...)`), **quiz feedback** `rag/quiz_feedback.py` (`feedback(question, chosen_id, use_llm=...)`, cases in `eval/quiz_feedback_cases.jsonl`, runner `eval/run_quiz_feedback.py`), wired in `backend/main.py`. Each has template text as fallback and its own verifier. The RAG owner has not reviewed them in depth.
+ 
+ ## Known behaviour to remember
+-- Answers still say "forms" when they mean lemmas.
+-- Prompt-only Gemini does better on meaning search than the hybrid (0.93 vs 0.80) but worse on root precision/recall, counts, refusals and verifiability.
++- Answers can still say "forms" when they mean lemmas (check before the final paper).
++- Prompt-only Gemini does as well or better on meaning search and false refusals, but worse on root precision/recall and cannot state verified counts. Wasl's advantage is verifiability, counts and the fallback, not meaning-search accuracy.
++- flash-lite over-refuses when the question's wording differs from the translation's wording (m03, m18, f24).
+diff --git a/docs/03_CODE_FILES_AND_WORKFLOW.md b/docs/03_CODE_FILES_AND_WORKFLOW.md
+index bd9aa92..1df22bc 100644
+--- a/docs/03_CODE_FILES_AND_WORKFLOW.md
++++ b/docs/03_CODE_FILES_AND_WORKFLOW.md
+@@ -1,45 +1,50 @@
+ # Code files, patches, commands, workflow
+ 
+ ## Where things are
+-- Repo: https://github.com/ImamaSarwar/Wasl (branch `main`).
+-- In the old sandbox: repo clone `/home/claude/imamasarwar/wasl`, worktree `/tmp/w`. These are gone in a new session; re-add the repo with the add-repo tool.
++- Repo: https://github.com/ImamaSarwar/Wasl (branch `main`). A new sandbox can `git clone` it; then `python scripts/build_db.py` (the DB is git-ignored) before running tests.
++- Patch files (`wasl-*.patch`) sit in the repo root of the user's folder; they are only a delivery mechanism, the code is what matters.
+ 
+-## Files I changed or created (all delivered as patches)
++## Files changed or created by the RAG/LLM owner (delivered as patches)
+ | File | What |
+ |---|---|
+ | `rag/llm.py` | `LAST_CALL`, `_usage`, 5xx hints, cache stores latency/tokens |
+-| `rag/generate.py` | SYSTEM rules 1–9, refusal `reason`, extra/matched evidence lines |
+-| `rag/verify.py` | `_canon`, `_lemma_ok`, `_index`, `check` with extra and question |
+-| `rag/pipeline.py` | gates, three-zone `_semantic`, `_with_llm` stats, concept `extra` |
+-| `rag/retrieve.py` | `THRESHOLDS`, `THRESHOLDS_LOW`, `threshold_low` |
+-| `rag/resolve.py` | `_LAT_EXACT` exact spelling index |
+-| `rag/concepts.json` | removed "work/works" from deeds |
+-| `eval/run_eval.py` | `--split gen`, `--with-generated`, meaning type, `load(split, files)` |
+-| `eval/run_baselines.py` | five systems, flags below, summary with CIs, error analysis |
+-| `eval/metrics.py` | wilson, bootstrap_mean, percentile, cost_usd, classify_failure, group_failures |
+-| `scripts/make_eval_set.py` | builds `eval/generated.jsonl` (125 questions, seed 67, from the DB) |
+-| `scripts/debug_question.py` | shows route, evidence prompt, raw reply, verifier verdict, final answer (uses cache) |
++| `rag/generate.py` | SYSTEM rules 1–10, refusal `reason`, extra/matched evidence lines |
++| `rag/verify.py` | `_canon`, `_lemma_ok`, `_index`, `_gloss_match`, `_qnorm`, `_drop_evidence_quotes`, count-level and Arabic-token checks |
++| `rag/pipeline.py` | gates, three-zone `_semantic`, `TOP_K_LLM`, `_with_llm` stats, `_shown_ayahs`, concept `extra` |
++| `rag/retrieve.py` | `THRESHOLDS`, `THRESHOLDS_LOW`, `threshold_low`, `TOP_K`, `TOP_K_LLM` |
++| `rag/resolve.py` | `_LAT_EXACT`, approximate spelling, "Allah" guard, dashed Arabic, trailing-alif, `_COMMON_SPELLINGS` |
++| `rag/concepts.json`, `rag/english_block.txt` | concept map; English words blocked from fuzzy matching |
++| `eval/run_eval.py` | retrieval/route eval (`--split`, `--with-generated`, `--llm`, `--sweep`) |
++| `eval/run_baselines.py` | five systems, summary with CIs, error analysis, `--fresh`, `retrieved` per question |
++| `eval/run_verifier.py`, `eval/faulty_drafts.jsonl`, `scripts/make_faulty_drafts.py` | verifier fault set |
++| `eval/metrics.py` | wilson, bootstrap_mean, percentile, cost_usd, classify_failure (labels "retrieval missed" vs "LLM refused although evidence was retrieved"), group_failures |
+ | `eval/questions.jsonl` | 130 hand questions (dev/test) |
+-| `eval/generated.jsonl` | 125 generated questions, split `gen` |
+-| `tests/` | `test_llm.py`, `test_baselines.py`, `test_gates.py`, `test_metrics.py`, `test_threezone.py` |
++| `eval/generated.jsonl` | 125 generated questions, split `gen` (`scripts/make_eval_set.py`, seed 67) |
++| `eval/fresh.jsonl` | 32 AI-written fresh questions f01–f32, split `fresh` (run once; now dev data) |
++| `scripts/debug_question.py` | route, evidence prompt, raw reply, verifier verdict, final answer; takes question text OR an id (m25), defaults to minilm |
++| `scripts/compare_retrievers.py` | offline comparison of four ranking variants (hit@k, MRR, refusal safety) |
++| `scripts/make_rating_sheet.py`, `scripts/score_ratings.py` | hand-rating sheet and scorer (see `05`) |
++| `tests/` | `test_llm`, `test_baselines`, `test_gates`, `test_metrics`, `test_threezone`, `test_fuzzy`, `test_verifier_set`, `test_verifier_quotes`, `test_fresh_set`, `test_resolve_spellings`, `test_rating_sheet` (plus Imama's quiz/tutor tests) |
+ 
+-144 tests pass on the user's machine after the final patch.
++253 tests pass in the assistant's sandbox with the DB built.
+ 
+-## Patches delivered, in order (all already applied by the user)
+-`wasl-llm.patch`, `wasl-verify-fix.patch`, `wasl-eval-baselines.patch`, `wasl-llm-refusal-reasons.patch`, `wasl-more-questions.patch`, `wasl-gates-threshold.patch`, `wasl-generated-sample.patch`, `wasl-imama-questions.patch`, `wasl-eval-metrics.patch` (final superset). The patch files lived in the old sandbox scratchpad; if they are gone, the code is whatever the user has in their working tree.
++## Patches, in the order they were applied
++Handoff-era (already in the zip): `wasl-llm`, `wasl-verify-fix`, `wasl-eval-baselines`, `wasl-llm-refusal-reasons`, `wasl-more-questions`, `wasl-gates-threshold`, `wasl-generated-sample`, `wasl-imama-questions`, `wasl-eval-metrics`, `wasl-approx-spelling`, `wasl-verifier-set`, `wasl-more-gates`, `wasl-skip-cached-delay`.
++This session (2026-11-27/28, all applied and committed by the user except the last two): `wasl-allah-subject`, `wasl-debug-ids`, `wasl-rag-fixes` (quote matching, `retrieved` labelling, compare_retrievers), `wasl-top5-for-llm`, `wasl-prompt-rule10`, `wasl-fresh-questions`, `wasl-gloss-match`, `wasl-resolver-spellings`, then `wasl-rating-sheet` and `wasl-docs-update` (the notes you are reading).
++Applying a patch twice fails harmlessly ("already exists"/"patch does not apply"); it is not an error in the code.
+ 
+ ## Commands (verify flags with `--help`)
+-- Baseline comparison: `python -m eval.run_baselines` with `--no-llm`, `--systems`, `--generated-sample N`, `--only TYPE...`, `--delay`. Writes `eval/results/baselines.json`, `summary.json`, `error_analysis.json`. Stops after 3 consecutive provider errors. Cached and resumable.
+-- Retrieval/route eval: `python -m eval.run_eval` with `--split` (dev/test/gen), `--with-generated`, `--llm`.
+-- One question: `python scripts/debug_question.py "<question>"` (or by id).
+-- Provider check: `check_llm` script (it confirmed `gemini-3.5-flash-lite` OK).
+-- Tests: `python -m pytest -q`.
++- Tests: `python -m pytest -q`
++- Baseline comparison: `python -m eval.run_baselines` with `--retriever minilm`, `--systems`, `--no-llm`, `--with-generated --generated-sample N`, `--only TYPE...`, `--fresh`, `--delay`. Writes `eval/results/baselines.json`, `summary.json`, `error_analysis.json`. Stops after 3 consecutive provider errors. Cached and resumable; sleeps only after live calls.
++- Retrieval/route eval: `python -m eval.run_eval` with `--split dev|test|gen|all`, `--with-generated`, `--llm`, `--sweep`.
++- One question: `python scripts/debug_question.py m25` (id) or `"<question text>"`, `--retriever tfidf` to compare.
++- Retriever comparison: `python scripts/compare_retrievers.py -v`
++- Verifier fault set: `python eval/run_verifier.py [--misses]`
++- Rating sheet: `python scripts/make_rating_sheet.py [--live]`, then `python scripts/score_ratings.py`
++- Provider check: `python scripts/check_llm.py`
+ 
+ ## Git workflow
+ 1. Assistant creates a patch; user runs `git apply --ignore-whitespace <patch>`.
+-2. User runs tests, then commits in VS Code with one combined message.
+-3. Keep `.env` and `.llm_cache/` out of git. (Check `.gitignore` includes both.)
+-4. Attribution for any commit the assistant itself makes: end with the Co-Authored-By and Claude-Session lines the system reminder gives. The user normally commits by hand.
+-
+-## Known code issue not yet fixed
+-`eval/run_baselines.py` runs `time.sleep(a.delay)` after every question for LLM systems, even when the reply came from the cache. That is why full runs took 40+ minutes. Fix: sleep only when `llm.LAST_CALL["cached"]` is False (a live call was made).
++2. User runs `python -m pytest -q`, then commits in VS Code with one combined message.
++3. `.env` and `.llm_cache/` and `eval/results/` are git-ignored (confirmed in `.gitignore`).
++4. Attribution for any commit the assistant itself makes: use the Co-Authored-By and Claude-Session lines the system reminder gives. The user normally commits by hand.
+diff --git a/docs/04_EVALUATION_RESULTS.md b/docs/04_EVALUATION_RESULTS.md
+index 5cfd41e..3a253d7 100644
+--- a/docs/04_EVALUATION_RESULTS.md
++++ b/docs/04_EVALUATION_RESULTS.md
+@@ -1,62 +1,61 @@
+ # Evaluation: sets, numbers, errors, targets
+ 
++All numbers below were pasted by the user from local runs (MiniLM, `gemini-3.5-flash-lite` unless stated). Raw files: `eval/results/*.json` on the user's machine.
++
+ ## Test sets
+ | Set | Size | Notes |
+ |---|---|---|
+-| `eval/questions.jsonl` (hand) | 130 | 45 semantic, 36 no_match, 22 out_of_scope, 10 single_root, 7 meaning, 6 compare, 4 concept. Includes my 51 dev questions (m09–m33, o05–o14, n07–n22) and Imama's i01–i46 |
++| `eval/questions.jsonl` (hand) | 130 | 45 semantic, 36 no_match, 22 out_of_scope, 10 single_root, 7 meaning, 6 compare, 4 concept. Includes the user's 51 dev questions and Imama's i01–i46. **All dev data now** (tuned on). |
+ | `eval/generated.jsonl` | 125 | split `gen`, from the DB, seed 67 |
+-| Comparison run | 170 | 67 root/word, 45 meaning search, 58 must-refuse; sampled from both sets |
+-| Held-out round 1 | 62 | Imama's questions at the time; **now consumed by tuning** |
++| Comparison run | 170 | 67 root/word, 45 meaning search, 58 must-refuse; sampled from both sets (`--with-generated --generated-sample 40`) |
++| `eval/fresh.jsonl` | 32 | AI-written (by the assistant) on 2026-11-28, run ONCE, then used to fix 3 resolver misses, so it is **dev data now**. 15 root/word, 9 meaning, 8 must-refuse. Caveat: the author knows the system; at creation the offline hybrid_db system was run once on it (5 failures seen: f08, f11, f12, f17, f26) and nothing was changed in response before the LLM run. |
+ 
+-Rule: any question used for tuning counts as dev. A fresh batch from Imama is needed for another honest test.
++Rule: any question used for tuning, or whose failures were seen and then fixed, counts as dev. A **human-written** batch nobody has run is still needed for an honest held-out number.
+ 
+ ## Five systems compared
+ `prompt_only` (Gemini, no retrieval), `semantic_only` (MiniLM), `exact_only` (exact root lookup), `hybrid_db` (lookup plus MiniLM, database answer), `hybrid_llm` (Wasl: same plus Gemini, verifier, DB fallback).
+ 
+-## Final comparison (run 2, the cleanest). 170 questions, MiniLM, gemini-3.5-flash-lite
+-| System | Root P | Root R | Meaning hit@3 | Refusals ok | False refusals |
++## Latest dev run (170 questions, after TOP_K_LLM=5 and prompt rule 10, before the gloss/resolver patches)
++hybrid_llm: root precision 0.98 [0.95–1.00], recall 0.97 [0.93–1.00]; meaning-search hit 39/45 = 0.87 [0.74–0.94], precision 0.82; counts right 50/50; refusals correct 58/58 [0.94–1.00]; false refusals 6/112 = 0.05 [0.02–0.11]; latency median 1.08 s, p95 1.80 s; 126 calls, 131,761 tokens in, 16,424 out.
++For comparison, run 3 (before these changes, per the commit message): root P 0.98 / R 0.95, counts 50/50, refusals 58/58, false refusals 8/112 (7%), p95 9.43 s. Run 2 (earlier): root 0.92/0.89, meaning hit 36/45, false refusals 12/112 (11%), p95 9.70 s (503 retry waits).
++Earlier five-system table (run 2): prompt_only root P 0.70 / R 0.56, meaning 42/45 = 0.93, refusals 50/58, false refusals 10/112; semantic_only root 0.04/0.01, meaning 35/45, refusals 42/58, false refusals 67/112; exact_only 0.94/0.94, meaning 22/45; hybrid_db 0.94/0.94, meaning 35/45, refusals 54/58, false refusals 8/112. exact and hybrid_db scores are partly by construction (labels come from the same database).
++Failures in the latest dev run: over-refusals m03, m18, i08 (i08 should be relabelled "expected refuse"), i36 (label disputed); retrieval misses m17, m33, m22; fallbacks k02 (verifier gloss bug, FIXED by `wasl-gloss-match`) and g016 (model invented the transliteration "fūād"; correct rejection).
++
++## Fresh set (32 questions, run once)
++| System | Root P / R | Meaning hit | Counts | Refusals ok | False refusals |
+ |---|---|---|---|---|---|
+-| prompt_only | 0.70 [0.61–0.79] | 0.56 [0.47–0.66] | 42/45 = 0.93 [0.82–0.98] | 50/58 = 0.86 | 10/112 = 0.09 |
+-| semantic_only | 0.04 | 0.01 | 35/45 = 0.78 [0.64–0.87] | 42/58 = 0.72 | 67/112 = 0.60 |
+-| exact_only | 0.94 | 0.94 | 22/45 = 0.49 | 46/58 = 0.79 | 24/112 = 0.21 |
+-| hybrid_db | 0.94 | 0.94 | 35/45 = 0.78 | 54/58 = 0.93 | 8/112 = 0.07 |
+-| hybrid_llm | 0.92 [0.85–0.98] | 0.89 [0.82–0.96] | 36/45 = 0.80 [0.66–0.89] | 58/58 = 1.00 [0.94–1.00] | 12/112 = 0.11 [0.06–0.18] |
+-
+-Counts right: prompt_only 0/2; exact_only 47/47; hybrid_db 47/47; hybrid_llm 46/46. hybrid_llm meaning precision 0.78.
+-Honest framing: exact and hybrid_db scores are partly by construction (labels come from the same database). Prompt-only beats the hybrid on meaning search but loses on roots, counts, refusals and verifiability.
+-
+-## Latency, tokens, cost (hybrid_llm)
+-- Median 1.22 s, p95 9.70 s (includes 503 retry waits). prompt_only: median 1.86 s, p95 16.64 s.
+-- 123 calls, 110,848 tokens in, 15,063 out (about 900 in and 122 out per call). prompt_only: 170 calls, 13,948 in, 4,909 out, only 97/170 measured.
+-- One provider error (g037, 503, fell back to the database).
+-- **Cost: no dollar figure exists.** The run was not given prices. Set `LLM_PRICE_IN_PER_M` and `LLM_PRICE_OUT_PER_M` (real current prices, do not guess) and rerun. The runs used the free tier.
+-
+-## Error analysis (hybrid_llm): 14 failures
+-| Cause | n | Ids |
+-|---|---|---|
+-| Word not recognised (rough transliteration) | 4 | i35 (mubtala/balaa), i44 (biyadih), i45 (Jahar), i46 (Tibaka) |
+-| Retrieval missed, refusal defensible | 4 | m14, m17, m22, m33 |
+-| LLM refused although evidence present (real over-refusal) | 3 | m18, m25, i01 |
+-| Interpretive question refused | 1 | i08 |
+-| Wrong route | 1 | i10 |
+-| Label disputed (qiyamat not in the surah; refusal is right) | 1 | i36 |
++| hybrid_llm | 0.87 / 0.87 | 8/9 | 8/8 | 8/8 | 3/24 = 0.12 [0.04–0.31] |
++| prompt_only | 0.87 / 0.82 | 9/9 | 0 stated | 7/8 | 0/24 |
++| hybrid_db | 0.87 / 0.87 | 9/9 (precision 0.28) | 8/8 | 7/8 | 2/24 |
++hybrid_llm latency median 1.21 s, p95 4.27 s; 26 calls, 27,561 in / 2,642 out. Differences between systems are inside the confidence intervals; do not claim Wasl beats prompt-only here. Failures: f08, f11, f12 (resolver, FIXED afterwards by `wasl-resolver-spellings`), f24 (LLM over-refusal, same pattern as m25).
+ 
+-Debug output for m18 and m25 showed Gemini refusing even though ayah 20/25 was in the evidence.
++## Retriever comparison (`scripts/compare_retrievers.py`, 45 meaning questions, dev data)
++| Variant | hit@1 | hit@3 | hit@5 | MRR | must-refuse answered (>=0.38 / >=0.28 of 36) |
++|---|---|---|---|---|---|
++| translation only (current) | 36/45 | 40/45 | 43/45 | 0.86 | 3 / 15 |
++| + word glosses | 35/45 | 40/45 | 42/45 | 0.85 | 3 / 11 |
++| RRF with TF-IDF | 36/45 | 40/45 | 40/45 | 0.85 | 3 / 15 |
++| + glosses + RRF | 35/45 | 40/45 | 40/45 | 0.84 | 3 / 11 |
++Decision: keep translation-only; send 5 candidates to the LLM (`TOP_K_LLM`). Still missed at top 3: m14 (rank 5), m17 (4), m22 (13), m28 (4), m33 (28). m22 and m33 are vocabulary mismatches ("faculties" vs hearing/vision/hearts; "who asks the people of Hell" vs "its keepers ask them") and are left as documented limitations rather than patched with phrase hacks.
++
++## Verifier fault set (`eval/run_verifier.py`)
++480 drafts: 123 good, 357 faulty over 15 fault kinds. Caught 357/357 = 1.00 [0.99–1.00]; good drafts wrongly rejected 0/123. These faults are synthetic and the verifier was built for them: report as "by construction", not as real-world recall.
+ 
+-## Held-out round 1 (Imama's questions, MiniLM, before the final fixes)
+-51/62 pass; routing 28/35; root accuracy 15/19; refusals 24/27; false refusals 6/35 (17%); hit@3 12/14 through the pipeline. Retriever alone: P@1 0.94, MRR 0.97, hit@3 16/16.
++## Held-out round 1 (Imama's questions, before the final fixes; now consumed)
++51/62 pass; routing 28/35; root accuracy 15/19; refusals 24/27; false refusals 6/35 (17%); hit@3 12/14 through the pipeline.
+ 
+ ## Proposal targets vs measured
+ | Target | Goal | Measured | Status |
+ |---|---|---|---|
+-| Routing | ≥90% | 80% held-out | Not met |
+-| Root accuracy | ≥90% | 79% held-out (0.92/0.89 on comparison, dev data) | Not met |
+-| False refusals | ≤10% | 11% [6–18%] | Borderline |
+-| p95 latency | <5 s | 9.7 s | Not met |
++| Routing | >=90% | 80% on held-out round 1 (not re-measured on a clean set) | Not shown |
++| Root accuracy | >=90% | 0.98/0.97 on the 170 dev run; 0.87 on the fresh set (n=15) | Dev yes, fresh no, CIs wide |
++| False refusals | <=10% | 5% [2–11] dev; 12% [4–31] fresh | Borderline |
++| p95 latency | <5 s | 1.80 s dev, 4.27 s fresh, but 9.4–9.7 s in earlier runs with 503 retries | Depends on provider health |
+ | Invalid citations | 0 | 0 | Met |
+-
+-Not measured yet: unsupported-claim rate; counts-right for prompt-only has only 2 data points.
++| Unsupported-claim rate | (promised) | **not measured yet** | Rating sheet built, rating pending |
++Never claim the held-out numbers support the proposal targets without these caveats.
+ 
+ ## Earlier results worth remembering
+-- TF-IDF dev: 31/33; MiniLM dev: 32/33; LLM run: 22 verified, 1 fallback (after verifier fix).
+-- Generated gate checks and threshold sweeps picked the 0.38 / 0.28 MiniLM values.
++- TF-IDF dev: 31/33; MiniLM dev: 32/33; threshold sweeps picked the 0.38 / 0.28 MiniLM values.
++- Retriever alone on Imama's held-out set: P@1 0.94, MRR 0.97, hit@3 16/16.
++- `gemini-3.6-flash` run on 49 semantic/concept questions: hit 39/45, false refusals 5/49, but median 12.07 s, p95 58.54 s and 3 timeouts. Not recommended for the demo.
+diff --git a/docs/05_NEXT_STEPS.md b/docs/05_NEXT_STEPS.md
+index a9cdd27..19513d9 100644
+--- a/docs/05_NEXT_STEPS.md
++++ b/docs/05_NEXT_STEPS.md
+@@ -1,45 +1,38 @@
+ # Next steps, in priority order
+ 
+-Assignment 3 is submitted. The remaining work is about making the system and the final paper stronger before the main deadline.
+-
+-## 0. Housekeeping (do first, 10 minutes)
+-- Commit everything applied so far in VS Code with one combined message.
+-- Confirm `.env` and `.llm_cache/` are git-ignored (`git status` must not list them).
+-- Make sure Imama has pulled and her frontend still works with the new pipeline outputs.
+-
+-## 1. Quick tooling fix
+-Patch `eval/run_baselines.py` to sleep only after live (non-cached) calls. Cached reruns should take minutes, not 45.
+-
+-## 2. Fix the cheap failures (biggest gain per hour)
+-- **Approximate spelling matching** for i35, i44, i45, i46: strip clitics (bi-, wa-, al-), edit distance with a unique-match guard. Test that it does not create collisions with English words on the generated set and the refusal sets.
+-- **Over-refusals m18, m25, i01:** try `gemini-3.6-flash` (`$env:LLM_MODEL`), or tighten the prompt's refusal rule. Use `scripts/debug_question.py` to inspect.
+-- **Retrieval misses m14, m17, m22, m33:** add concept phrases or check the retriever on those ayahs.
+-- **i08, i10, i36:** add gate and routing cases; decide whether i36's label is wrong.
+-
+-## 3. Get an honest test
+-- Ask Imama for a fresh batch of about 20 questions she has not shown anyone (a description of the question types was already drafted; reuse it). Run it **once**, report, then treat it as dev.
+-
+-## 4. Measurements still missing
+-- Hand-rate 20–30 answers (correct, supported, helpful) to get an unsupported-claim rate.
+-- Set token prices and rerun to get a real cost figure.
+-- p95 latency (9.7 s vs 5 s target): look at retry waits and timeouts; report the p95 both with and without 503 retries.
+-- Add more counts questions so "counts right" for prompt-only is not 2 data points.
+-
+-## 5. Verifier work promised in the proposal
+-- Level labels in answers (root / lemma / form / occurrence), and stop saying "forms" for lemmas.
+-- Arabic-text check in the verifier.
+-- A faulty-draft verifier test set of at least 50 deliberately wrong drafts, to measure how many the verifier catches.
+-
+-## 6. Features
+-- Root Tutor (F11).
++The RAG/LLM code is functionally complete. What remains is measurement, one honest test, and the final write-up. The user has said NOT to update the proposal, paper or slides yet.
++
++## 1. Hand-rate 30 answers (the missing metric)
++The proposal promises an unsupported-claim rate; nothing measures it yet. Tools are built (`wasl-rating-sheet`):
++```powershell
++python scripts/make_rating_sheet.py
++```
++Writes `eval/results/rating_sheet.csv` (30 LLM-written answers, from the reply cache, free; add `--live` to fill any that are not cached). Open it in Excel. For each row read the answer next to `evidence_shown` (the exact text the model saw) and fill: `correct` y/p/n, `supported` y/n (any outside fact, number or quote = n), `helpful` y/p/n. Then:
++```powershell
++python scripts/score_ratings.py
++```
++Prints the unsupported-claim rate with a Wilson interval, correct/helpful rates, a per-kind table, and lists unsupported answers. Have Imama rate a subset blind to report agreement. State in the paper that rating was done by the authors (n = 30, wide interval).
++
++## 2. Label decisions (the user's call)
++- **i08** ("what event is the promise referring to"): interpretive, refusing is right. Relabel to expected-refuse (type `out_of_scope`, `expect: {"refused": true}`).
++- **i36** ("mustaqeem and qiyamat root-wise"): label says root قوم; the surah has mustaqeem (ayah 22) but not qiyamat, and the system now refuses. Decide whether the label or the behaviour is right; document either way.
++
++## 3. An honest held-out test
++Ask Imama for about 20 NEW questions she has not shown anyone, written by a human. Put them in a new file (for example `eval/heldout2.jsonl`, split `heldout2`), add a flag like `--fresh` for it, run once with `hybrid_llm prompt_only hybrid_db`, report, then treat as dev. `eval/fresh.jsonl` can no longer serve this purpose.
++
++## 4. Optional remaining RAG/LLM work (only if time)
++- Known over-refusals (m03, m18, f24) come from the model being literal; more prompt rules risk looser refusals. If tried, re-run the full 170 and require refusals correct to stay at 58/58.
++- Retrieval limits m17, m22, m33 are documented; fixes would be vocabulary hacks.
++- Check whether answers still say "forms" when they mean lemmas.
++- Review Imama's Root Tutor and quiz-feedback LLM paths (`rag/tutor*.py`, `rag/quiz_feedback.py`) against the same honesty rules before the paper describes them.
+ - Makki/Madani surah facts: needs `data/raw/quran-data.xml` from Tanzil.
+ 
+-## 7. Final paper and demo
+-- Update the proposal and the system demonstration paper with final numbers.
+-- Write a demo script: one root question, one meaning question, one refusal, one verifier catch, the fallback.
+-- Make the evaluation slides match the final numbers.
++## 5. Final paper and demo (deferred by the user)
++- Update the proposal and the system demonstration paper with final numbers (`04`), flagging dev vs fresh vs held-out.
++- Demo script: one root question, one meaning question, one refusal, one verifier catch, the fallback. Use `gemini-3.5-flash-lite`.
++- Evaluation slides must match the final numbers (the cost slide is already done).
+ 
+ ## Open questions for the user
+-- Which model should the demo use (flash-lite is fast and free but over-refuses; 3.6-flash is better but 503s)?
+-- Real token prices for the cost slide.
++- Which model for the demo? Recommendation: flash-lite (fast, free, over-refuses a little); 3.6-flash refuses less wrongly but is slow and times out.
+ - When does Imama want the pipeline frozen for deployment?
++- Whether to relabel i08 and what to do with i36.
+diff --git a/docs/06_DELIVERABLES_AND_DECISIONS.md b/docs/06_DELIVERABLES_AND_DECISIONS.md
+index d77f372..90581ae 100644
+--- a/docs/06_DELIVERABLES_AND_DECISIONS.md
++++ b/docs/06_DELIVERABLES_AND_DECISIONS.md
+@@ -1,32 +1,47 @@
+ # Deliverables, decisions, and bugs already fixed
+ 
+-## Deliverables made in this chat
+-1. **Revised proposal** `Wasl_Project_Proposal_Revised_v2.docx` (edited from the user's docx by editing the XML). Changes: statuses marked planned/built, Table 13 counts, a preliminary results paragraph, an honest test-split statement, Table 11 S2/S3 wording, a "Known gaps" sentence, an AI declaration about question authorship, a cost assumption note, a risk-table quota note. It needs updating again with final numbers.
+-2. **Evaluation deck, plain look:** a 13-slide Slides artifact "Wasl AI Evaluation" (https://claude.ai/artifact/ShSVeMtKpv1kYwXEihAQo3). Dark/light navy-green style, Space Grotesk and Inter.
+-3. **Evaluation deck, template look:** a 14-slide Slides artifact "Wasl AI Evaluation (Template)" (https://claude.ai/artifact/MgQpWGwPs7QwW9npKvJWTt), built on the peach/navy template from Imama's Canva PDF. Illustrations were cut from the PDF and uploaded; the heading font Cheddar is not on Google Fonts, so **Bungee** stands in. Pill text is navy instead of white for readability. The 14th slide (Thank You) comes from the template. Both decks are private until shared from the page's Share menu. The template deck was published but not visually checked; look for table overflow and crowded slides.
+-4. Slide content (both decks): setup, test sets, metrics, five systems, comparison table, takeaway, held-out, error groups, fixes, latency (cost not reported), targets vs measured, limits.
++## Deliverables made in earlier chats
++1. **Revised proposal** `Wasl_Project_Proposal_Revised_v2.docx`: statuses marked planned/built, Table 13 counts, a preliminary results paragraph, an honest test-split statement, Table 11 S2/S3 wording, a "Known gaps" sentence, an AI declaration about question authorship, a cost assumption note, a risk-table quota note. Needs updating with final numbers later (deferred by the user). Note: the proposal's statement about question authorship must now also cover the 32 AI-written fresh questions.
++2. **Evaluation decks** (Slides artifacts): "Wasl AI Evaluation" (https://claude.ai/artifact/ShSVeMtKpv1kYwXEihAQo3) and the template-look "Wasl AI Evaluation (Template)" (https://claude.ai/artifact/MgQpWGwPs7QwW9npKvJWTt, Bungee stands in for Cheddar). Assignment 3 is submitted with the cost slide; the decks show older numbers and will need refreshing before the final.
++3. This handoff (`docs/00`–`06`).
+ 
+ ## Key decisions and why
+-- **Three-zone threshold** so borderline meaning matches go to the LLM to judge instead of being forced either way.
+-- **Database-only fallback** so a Gemini failure or a verifier rejection never leaves the user without an answer.
++- **Three-zone threshold** so borderline meaning matches go to the LLM to judge.
++- **Database-only fallback** so a Gemini failure or verifier rejection never leaves the user without an answer.
+ - **Verifier before display:** an unverifiable LLM answer is dropped.
+ - **Wilson intervals and bootstrap** because groups are small.
+ - **Cost never assumed:** only from user-supplied prices.
+-- **Imama's questions kept as held-out** until tuning consumed them; now dev.
+-- **Prompt-only baseline kept honest:** its strength on meaning search is reported (0.93 vs 0.80), not hidden.
++- **Imama's questions** were held-out until tuning consumed them.
++- **Prompt-only baseline kept honest:** its strength on meaning search is reported.
++- **Keep the translation-only retriever** (2026-11-28 comparison); send 5 candidates to the LLM instead of changing the ranking.
++- **Prompt rule 10** kept because refusals correct stayed 58/58 and false refusals fell to 5%.
++- **No phrase hacks for m22/m33**; report them as limitations.
++- **Fresh set is dev data after the first run + fixes;** a human-written held-out batch is still wanted.
+ 
+ ## Bugs found and fixed (do not reintroduce)
+-- Gemini 503/429 and an overloaded `gemini-3.8-flash`: switched to `gemini-3.5-flash-lite`; evals cached and resumable.
+-- Verifier too strict: gloss with wrapping quotes, lemma spelling, quoted Arabic, counts of forms. Fixed with `_gloss_norm`, `_canon`, quote allowlist, extra allowed counts.
+-- My slicing bug `OTHER_SURAH.pattern[:-0]` made every question refuse. Fixed by concatenating the pattern.
+-- A test assumed an ayn/hamza lemma collision that does not exist in the data; replaced with `ʿaliym` and `aajr` resolution assertions.
+-- Docx edit: the first row matcher hit multiple rows and a multi-`w:t` run broke replacement. Fixed with exact first-cell matching and operating over all `w:t` elements.
+-- Old cache entries reported 0 ms and 0 tokens. Flagged `measured=False`.
+-- Over-refusal root cause was the concept-route hijack (see architecture file).
++- Gemini 503/429 and an overloaded `gemini-3.8-flash`: use flash-lite; evals cached and resumable.
++- Verifier too strict, in layers: gloss wrapping quotes, lemma spelling, quoted Arabic, counts of forms (earlier); **nested/re-quoted translations** (i07: model's `'...'` vs evidence `"..."`, plus quote mis-pairing) fixed by `_qnorm` and `_drop_evidence_quotes`; **"(of)"/"(is)" in stored glosses** (k02) fixed by `_gloss_match`.
++- Slicing bug `OTHER_SURAH.pattern[:-0]` made every question refuse; fixed by concatenating the pattern.
++- A test assumed an ayn/hamza lemma collision that does not exist; replaced with `ʿaliym` and `aajr` assertions.
++- Docx edit: first row matcher hit multiple rows; multi-`w:t` runs broke replacement; fixed with exact first-cell matching.
++- Old cache entries reported 0 ms and 0 tokens; flagged `measured=False`.
++- Over-refusal root cause (concept-route hijack) fixed with `extra` ayahs.
++- **"Allah" as subject hijacked the root route** (i10): `_WORD_FOCUS` guard.
++- **Error analysis mislabelled retrieval misses as LLM over-refusals** (m14, m22): `retrieved` is now recorded and `classify_failure` uses it.
++- **Resolver misses found on the fresh set:** dashed Arabic letters, trailing-alif spelling, "hayat".
++- `eval/run_baselines.py` slept after cached calls (40+ min runs): now sleeps only after live calls.
+ - `vite` missing: the user ran `npm install`.
++- `build_rows` in the rating script crashed on refusal-type questions: now skipped (test added).
++
++## Lessons from this project (process)
++- `scripts/debug_question.py` originally took question text only and defaulted to TF-IDF. An old note said "or by id", which was wrong; the assistant gave commands that searched for the literal text "m18". Now ids work and minilm is the default. Always check a script's arguments before giving a command.
++- A careless `git checkout -- .` in the assistant's scratch clone reverted its own work once; everything was rebuilt from the patch files. Never run destructive git commands on a working copy that holds uncommitted work.
++- When the assistant ran an offline system on the fresh set to test a flag, it saw failures before the real run. Do not peek at a test set you are about to run once.
++- Redirecting PowerShell output with `*>` fails on Arabic (cp1252) and writes UTF-16; use `PYTHONUTF8=1` and `Out-File -Encoding utf8`.
+ 
+ ## Things the assistant must not do
+-- Claim the held-out numbers support the proposal targets; they do not.
++- Claim the held-out or fresh numbers support the proposal targets without stating the caveats (dev data, n, intervals).
+ - Invent prices, costs or statistics.
+ - Paste or request the API key in chat.
+ - Commit or push without being asked.
++- Update the proposal, paper or slides until the user asks.

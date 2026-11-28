@@ -1,32 +1,47 @@
 # Deliverables, decisions, and bugs already fixed
 
-## Deliverables made in this chat
-1. **Revised proposal** `Wasl_Project_Proposal_Revised_v2.docx` (edited from the user's docx by editing the XML). Changes: statuses marked planned/built, Table 13 counts, a preliminary results paragraph, an honest test-split statement, Table 11 S2/S3 wording, a "Known gaps" sentence, an AI declaration about question authorship, a cost assumption note, a risk-table quota note. It needs updating again with final numbers.
-2. **Evaluation deck, plain look:** a 13-slide Slides artifact "Wasl AI Evaluation" (https://claude.ai/artifact/ShSVeMtKpv1kYwXEihAQo3). Dark/light navy-green style, Space Grotesk and Inter.
-3. **Evaluation deck, template look:** a 14-slide Slides artifact "Wasl AI Evaluation (Template)" (https://claude.ai/artifact/MgQpWGwPs7QwW9npKvJWTt), built on the peach/navy template from Imama's Canva PDF. Illustrations were cut from the PDF and uploaded; the heading font Cheddar is not on Google Fonts, so **Bungee** stands in. Pill text is navy instead of white for readability. The 14th slide (Thank You) comes from the template. Both decks are private until shared from the page's Share menu. The template deck was published but not visually checked; look for table overflow and crowded slides.
-4. Slide content (both decks): setup, test sets, metrics, five systems, comparison table, takeaway, held-out, error groups, fixes, latency (cost not reported), targets vs measured, limits.
+## Deliverables made in earlier chats
+1. **Revised proposal** `Wasl_Project_Proposal_Revised_v2.docx`: statuses marked planned/built, Table 13 counts, a preliminary results paragraph, an honest test-split statement, Table 11 S2/S3 wording, a "Known gaps" sentence, an AI declaration about question authorship, a cost assumption note, a risk-table quota note. Needs updating with final numbers later (deferred by the user). Note: the proposal's statement about question authorship must now also cover the 32 AI-written fresh questions.
+2. **Evaluation decks** (Slides artifacts): "Wasl AI Evaluation" (https://claude.ai/artifact/ShSVeMtKpv1kYwXEihAQo3) and the template-look "Wasl AI Evaluation (Template)" (https://claude.ai/artifact/MgQpWGwPs7QwW9npKvJWTt, Bungee stands in for Cheddar). Assignment 3 is submitted with the cost slide; the decks show older numbers and will need refreshing before the final.
+3. This handoff (`docs/00`–`06`).
 
 ## Key decisions and why
-- **Three-zone threshold** so borderline meaning matches go to the LLM to judge instead of being forced either way.
-- **Database-only fallback** so a Gemini failure or a verifier rejection never leaves the user without an answer.
+- **Three-zone threshold** so borderline meaning matches go to the LLM to judge.
+- **Database-only fallback** so a Gemini failure or verifier rejection never leaves the user without an answer.
 - **Verifier before display:** an unverifiable LLM answer is dropped.
 - **Wilson intervals and bootstrap** because groups are small.
 - **Cost never assumed:** only from user-supplied prices.
-- **Imama's questions kept as held-out** until tuning consumed them; now dev.
-- **Prompt-only baseline kept honest:** its strength on meaning search is reported (0.93 vs 0.80), not hidden.
+- **Imama's questions** were held-out until tuning consumed them.
+- **Prompt-only baseline kept honest:** its strength on meaning search is reported.
+- **Keep the translation-only retriever** (2026-11-28 comparison); send 5 candidates to the LLM instead of changing the ranking.
+- **Prompt rule 10** kept because refusals correct stayed 58/58 and false refusals fell to 5%.
+- **No phrase hacks for m22/m33**; report them as limitations.
+- **Fresh set is dev data after the first run + fixes;** a human-written held-out batch is still wanted.
 
 ## Bugs found and fixed (do not reintroduce)
-- Gemini 503/429 and an overloaded `gemini-3.8-flash`: switched to `gemini-3.5-flash-lite`; evals cached and resumable.
-- Verifier too strict: gloss with wrapping quotes, lemma spelling, quoted Arabic, counts of forms. Fixed with `_gloss_norm`, `_canon`, quote allowlist, extra allowed counts.
-- My slicing bug `OTHER_SURAH.pattern[:-0]` made every question refuse. Fixed by concatenating the pattern.
-- A test assumed an ayn/hamza lemma collision that does not exist in the data; replaced with `ʿaliym` and `aajr` resolution assertions.
-- Docx edit: the first row matcher hit multiple rows and a multi-`w:t` run broke replacement. Fixed with exact first-cell matching and operating over all `w:t` elements.
-- Old cache entries reported 0 ms and 0 tokens. Flagged `measured=False`.
-- Over-refusal root cause was the concept-route hijack (see architecture file).
+- Gemini 503/429 and an overloaded `gemini-3.8-flash`: use flash-lite; evals cached and resumable.
+- Verifier too strict, in layers: gloss wrapping quotes, lemma spelling, quoted Arabic, counts of forms (earlier); **nested/re-quoted translations** (i07: model's `'...'` vs evidence `"..."`, plus quote mis-pairing) fixed by `_qnorm` and `_drop_evidence_quotes`; **"(of)"/"(is)" in stored glosses** (k02) fixed by `_gloss_match`.
+- Slicing bug `OTHER_SURAH.pattern[:-0]` made every question refuse; fixed by concatenating the pattern.
+- A test assumed an ayn/hamza lemma collision that does not exist; replaced with `ʿaliym` and `aajr` assertions.
+- Docx edit: first row matcher hit multiple rows; multi-`w:t` runs broke replacement; fixed with exact first-cell matching.
+- Old cache entries reported 0 ms and 0 tokens; flagged `measured=False`.
+- Over-refusal root cause (concept-route hijack) fixed with `extra` ayahs.
+- **"Allah" as subject hijacked the root route** (i10): `_WORD_FOCUS` guard.
+- **Error analysis mislabelled retrieval misses as LLM over-refusals** (m14, m22): `retrieved` is now recorded and `classify_failure` uses it.
+- **Resolver misses found on the fresh set:** dashed Arabic letters, trailing-alif spelling, "hayat".
+- `eval/run_baselines.py` slept after cached calls (40+ min runs): now sleeps only after live calls.
 - `vite` missing: the user ran `npm install`.
+- `build_rows` in the rating script crashed on refusal-type questions: now skipped (test added).
+
+## Lessons from this project (process)
+- `scripts/debug_question.py` originally took question text only and defaulted to TF-IDF. An old note said "or by id", which was wrong; the assistant gave commands that searched for the literal text "m18". Now ids work and minilm is the default. Always check a script's arguments before giving a command.
+- A careless `git checkout -- .` in the assistant's scratch clone reverted its own work once; everything was rebuilt from the patch files. Never run destructive git commands on a working copy that holds uncommitted work.
+- When the assistant ran an offline system on the fresh set to test a flag, it saw failures before the real run. Do not peek at a test set you are about to run once.
+- Redirecting PowerShell output with `*>` fails on Arabic (cp1252) and writes UTF-16; use `PYTHONUTF8=1` and `Out-File -Encoding utf8`.
 
 ## Things the assistant must not do
-- Claim the held-out numbers support the proposal targets; they do not.
+- Claim the held-out or fresh numbers support the proposal targets without stating the caveats (dev data, n, intervals).
 - Invent prices, costs or statistics.
 - Paste or request the API key in chat.
 - Commit or push without being asked.
+- Update the proposal, paper or slides until the user asks.

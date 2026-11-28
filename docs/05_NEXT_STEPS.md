@@ -1,45 +1,38 @@
 # Next steps, in priority order
 
-Assignment 3 is submitted. The remaining work is about making the system and the final paper stronger before the main deadline.
+The RAG/LLM code is functionally complete. What remains is measurement, one honest test, and the final write-up. The user has said NOT to update the proposal, paper or slides yet.
 
-## 0. Housekeeping (do first, 10 minutes)
-- Commit everything applied so far in VS Code with one combined message.
-- Confirm `.env` and `.llm_cache/` are git-ignored (`git status` must not list them).
-- Make sure Imama has pulled and her frontend still works with the new pipeline outputs.
+## 1. Hand-rate 30 answers (the missing metric)
+The proposal promises an unsupported-claim rate; nothing measures it yet. Tools are built (`wasl-rating-sheet`):
+```powershell
+python scripts/make_rating_sheet.py
+```
+Writes `eval/results/rating_sheet.csv` (30 LLM-written answers, from the reply cache, free; add `--live` to fill any that are not cached). Open it in Excel. For each row read the answer next to `evidence_shown` (the exact text the model saw) and fill: `correct` y/p/n, `supported` y/n (any outside fact, number or quote = n), `helpful` y/p/n. Then:
+```powershell
+python scripts/score_ratings.py
+```
+Prints the unsupported-claim rate with a Wilson interval, correct/helpful rates, a per-kind table, and lists unsupported answers. Have Imama rate a subset blind to report agreement. State in the paper that rating was done by the authors (n = 30, wide interval).
 
-## 1. Quick tooling fix
-Patch `eval/run_baselines.py` to sleep only after live (non-cached) calls. Cached reruns should take minutes, not 45.
+## 2. Label decisions (the user's call)
+- **i08** ("what event is the promise referring to"): interpretive, refusing is right. Relabel to expected-refuse (type `out_of_scope`, `expect: {"refused": true}`).
+- **i36** ("mustaqeem and qiyamat root-wise"): label says root قوم; the surah has mustaqeem (ayah 22) but not qiyamat, and the system now refuses. Decide whether the label or the behaviour is right; document either way.
 
-## 2. Fix the cheap failures (biggest gain per hour)
-- **Approximate spelling matching** for i35, i44, i45, i46: strip clitics (bi-, wa-, al-), edit distance with a unique-match guard. Test that it does not create collisions with English words on the generated set and the refusal sets.
-- **Over-refusals m18, m25, i01:** try `gemini-3.6-flash` (`$env:LLM_MODEL`), or tighten the prompt's refusal rule. Use `scripts/debug_question.py` to inspect.
-- **Retrieval misses m14, m17, m22, m33:** add concept phrases or check the retriever on those ayahs.
-- **i08, i10, i36:** add gate and routing cases; decide whether i36's label is wrong.
+## 3. An honest held-out test
+Ask Imama for about 20 NEW questions she has not shown anyone, written by a human. Put them in a new file (for example `eval/heldout2.jsonl`, split `heldout2`), add a flag like `--fresh` for it, run once with `hybrid_llm prompt_only hybrid_db`, report, then treat as dev. `eval/fresh.jsonl` can no longer serve this purpose.
 
-## 3. Get an honest test
-- Ask Imama for a fresh batch of about 20 questions she has not shown anyone (a description of the question types was already drafted; reuse it). Run it **once**, report, then treat it as dev.
-
-## 4. Measurements still missing
-- Hand-rate 20–30 answers (correct, supported, helpful) to get an unsupported-claim rate.
-- Set token prices and rerun to get a real cost figure.
-- p95 latency (9.7 s vs 5 s target): look at retry waits and timeouts; report the p95 both with and without 503 retries.
-- Add more counts questions so "counts right" for prompt-only is not 2 data points.
-
-## 5. Verifier work promised in the proposal
-- Level labels in answers (root / lemma / form / occurrence), and stop saying "forms" for lemmas.
-- Arabic-text check in the verifier.
-- A faulty-draft verifier test set of at least 50 deliberately wrong drafts, to measure how many the verifier catches.
-
-## 6. Features
-- Root Tutor (F11).
+## 4. Optional remaining RAG/LLM work (only if time)
+- Known over-refusals (m03, m18, f24) come from the model being literal; more prompt rules risk looser refusals. If tried, re-run the full 170 and require refusals correct to stay at 58/58.
+- Retrieval limits m17, m22, m33 are documented; fixes would be vocabulary hacks.
+- Check whether answers still say "forms" when they mean lemmas.
+- Review Imama's Root Tutor and quiz-feedback LLM paths (`rag/tutor*.py`, `rag/quiz_feedback.py`) against the same honesty rules before the paper describes them.
 - Makki/Madani surah facts: needs `data/raw/quran-data.xml` from Tanzil.
 
-## 7. Final paper and demo
-- Update the proposal and the system demonstration paper with final numbers.
-- Write a demo script: one root question, one meaning question, one refusal, one verifier catch, the fallback.
-- Make the evaluation slides match the final numbers.
+## 5. Final paper and demo (deferred by the user)
+- Update the proposal and the system demonstration paper with final numbers (`04`), flagging dev vs fresh vs held-out.
+- Demo script: one root question, one meaning question, one refusal, one verifier catch, the fallback. Use `gemini-3.5-flash-lite`.
+- Evaluation slides must match the final numbers (the cost slide is already done).
 
 ## Open questions for the user
-- Which model should the demo use (flash-lite is fast and free but over-refuses; 3.6-flash is better but 503s)?
-- Real token prices for the cost slide.
+- Which model for the demo? Recommendation: flash-lite (fast, free, over-refuses a little); 3.6-flash refuses less wrongly but is slow and times out.
 - When does Imama want the pipeline frozen for deployment?
+- Whether to relabel i08 and what to do with i36.

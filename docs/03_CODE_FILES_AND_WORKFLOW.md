@@ -1,53 +1,50 @@
 # Code files, patches, commands, workflow
 
 ## Where things are
-- Repo: https://github.com/ImamaSarwar/Wasl (branch `main`).
-- In the old sandbox: repo clone `/home/claude/imamasarwar/wasl`, worktree `/tmp/w`. These are gone in a new session; re-add the repo with the add-repo tool.
+- Repo: https://github.com/ImamaSarwar/Wasl (branch `main`). A new sandbox can `git clone` it; then `python scripts/build_db.py` (the DB is git-ignored) before running tests.
+- Patch files (`wasl-*.patch`) sit in the repo root of the user's folder; they are only a delivery mechanism, the code is what matters.
 
-## Files I changed or created (all delivered as patches)
+## Files changed or created by the RAG/LLM owner (delivered as patches)
 | File | What |
 |---|---|
 | `rag/llm.py` | `LAST_CALL`, `_usage`, 5xx hints, cache stores latency/tokens |
-| `rag/generate.py` | SYSTEM rules 1–9, refusal `reason`, extra/matched evidence lines |
-| `rag/verify.py` | `_canon`, `_lemma_ok`, `_index`, `check` with extra and question |
-| `rag/pipeline.py` | gates, three-zone `_semantic`, `_with_llm` stats, concept `extra` |
-| `rag/retrieve.py` | `THRESHOLDS`, `THRESHOLDS_LOW`, `threshold_low` |
-| `rag/resolve.py` | `_LAT_EXACT` exact spelling index |
-| `rag/concepts.json` | removed "work/works" from deeds |
-| `eval/run_eval.py` | `--split gen`, `--with-generated`, meaning type, `load(split, files)` |
-| `eval/run_baselines.py` | five systems, flags below, summary with CIs, error analysis |
-| `eval/metrics.py` | wilson, bootstrap_mean, percentile, cost_usd, classify_failure, group_failures |
-| `scripts/make_eval_set.py` | builds `eval/generated.jsonl` (125 questions, seed 67, from the DB) |
-| `scripts/debug_question.py` | shows route, evidence prompt, raw reply, verifier verdict, final answer (uses cache) |
+| `rag/generate.py` | SYSTEM rules 1–10, refusal `reason`, extra/matched evidence lines |
+| `rag/verify.py` | `_canon`, `_lemma_ok`, `_index`, `_gloss_match`, `_qnorm`, `_drop_evidence_quotes`, count-level and Arabic-token checks |
+| `rag/pipeline.py` | gates, three-zone `_semantic`, `TOP_K_LLM`, `_with_llm` stats, `_shown_ayahs`, concept `extra` |
+| `rag/retrieve.py` | `THRESHOLDS`, `THRESHOLDS_LOW`, `threshold_low`, `TOP_K`, `TOP_K_LLM` |
+| `rag/resolve.py` | `_LAT_EXACT`, approximate spelling, "Allah" guard, dashed Arabic, trailing-alif, `_COMMON_SPELLINGS` |
+| `rag/concepts.json`, `rag/english_block.txt` | concept map; English words blocked from fuzzy matching |
+| `eval/run_eval.py` | retrieval/route eval (`--split`, `--with-generated`, `--llm`, `--sweep`) |
+| `eval/run_baselines.py` | five systems, summary with CIs, error analysis, `--fresh`, `retrieved` per question |
+| `eval/run_verifier.py`, `eval/faulty_drafts.jsonl`, `scripts/make_faulty_drafts.py` | verifier fault set |
+| `eval/metrics.py` | wilson, bootstrap_mean, percentile, cost_usd, classify_failure (labels "retrieval missed" vs "LLM refused although evidence was retrieved"), group_failures |
 | `eval/questions.jsonl` | 130 hand questions (dev/test) |
-| `eval/generated.jsonl` | 125 generated questions, split `gen` |
-| `tests/` | `test_llm.py`, `test_baselines.py`, `test_gates.py`, `test_metrics.py`, `test_threezone.py` |
-| `backend/quiz.py` | adaptive selection: `build_quiz(level, seed, focus, weak)`, rules 1–3 in the module docstring |
-| `rag/quiz_feedback.py` | Gemini feedback on wrong quiz answers: re-grade, two-sided evidence, per-side verifier, retry, template |
-| `backend/main.py` | `/api/quiz` takes `focus` and `weak`; new `POST /api/quiz/feedback` |
-| `eval/run_quiz_feedback.py` | `--make`, `--faulty`, Gemini run with blind rating sheet, `--ratings` |
-| `eval/quiz_feedback_cases.jsonl` | fixed test set: 60 wrong answers (15 vocabulary, 15 root, 15 grammar, 15 contextual) |
-| `frontend/src/progress.js` | `quizFocus(attempts)`: revision roots + weakest skill sent with the quiz request |
-| `frontend/src/components/Quiz.jsx` | adaptive note on the level picker, "Revision" tag, feedback on wrong answers |
-| `tests/` | `test_quiz_adaptive.py`, `test_quiz_feedback.py` |
+| `eval/generated.jsonl` | 125 generated questions, split `gen` (`scripts/make_eval_set.py`, seed 67) |
+| `eval/fresh.jsonl` | 32 AI-written fresh questions f01–f32, split `fresh` (run once; now dev data) |
+| `scripts/debug_question.py` | route, evidence prompt, raw reply, verifier verdict, final answer; takes question text OR an id (m25), defaults to minilm |
+| `scripts/compare_retrievers.py` | offline comparison of four ranking variants (hit@k, MRR, refusal safety) |
+| `scripts/make_rating_sheet.py`, `scripts/score_ratings.py` | hand-rating sheet and scorer (see `05`) |
+| `tests/` | `test_llm`, `test_baselines`, `test_gates`, `test_metrics`, `test_threezone`, `test_fuzzy`, `test_verifier_set`, `test_verifier_quotes`, `test_fresh_set`, `test_resolve_spellings`, `test_rating_sheet` (plus Imama's quiz/tutor tests) |
 
-144 tests pass on the user's machine after the final patch.
+253 tests pass in the assistant's sandbox with the DB built.
 
-## Patches delivered, in order (all already applied by the user)
-`wasl-llm.patch`, `wasl-verify-fix.patch`, `wasl-eval-baselines.patch`, `wasl-llm-refusal-reasons.patch`, `wasl-more-questions.patch`, `wasl-gates-threshold.patch`, `wasl-generated-sample.patch`, `wasl-imama-questions.patch`, `wasl-eval-metrics.patch` (final superset). The patch files lived in the old sandbox scratchpad; if they are gone, the code is whatever the user has in their working tree.
+## Patches, in the order they were applied
+Handoff-era (already in the zip): `wasl-llm`, `wasl-verify-fix`, `wasl-eval-baselines`, `wasl-llm-refusal-reasons`, `wasl-more-questions`, `wasl-gates-threshold`, `wasl-generated-sample`, `wasl-imama-questions`, `wasl-eval-metrics`, `wasl-approx-spelling`, `wasl-verifier-set`, `wasl-more-gates`, `wasl-skip-cached-delay`.
+This session (2026-11-27/28, all applied and committed by the user except the last two): `wasl-allah-subject`, `wasl-debug-ids`, `wasl-rag-fixes` (quote matching, `retrieved` labelling, compare_retrievers), `wasl-top5-for-llm`, `wasl-prompt-rule10`, `wasl-fresh-questions`, `wasl-gloss-match`, `wasl-resolver-spellings`, then `wasl-rating-sheet` and `wasl-docs-update` (the notes you are reading).
+Applying a patch twice fails harmlessly ("already exists"/"patch does not apply"); it is not an error in the code.
 
 ## Commands (verify flags with `--help`)
-- Baseline comparison: `python -m eval.run_baselines` with `--no-llm`, `--systems`, `--generated-sample N`, `--only TYPE...`, `--delay`. Writes `eval/results/baselines.json`, `summary.json`, `error_analysis.json`. Stops after 3 consecutive provider errors. Cached and resumable.
-- Retrieval/route eval: `python -m eval.run_eval` with `--split` (dev/test/gen), `--with-generated`, `--llm`.
-- One question: `python scripts/debug_question.py "<question>"` (or by id).
-- Provider check: `check_llm` script (it confirmed `gemini-3.5-flash-lite` OK).
-- Tests: `python -m pytest -q`.
+- Tests: `python -m pytest -q`
+- Baseline comparison: `python -m eval.run_baselines` with `--retriever minilm`, `--systems`, `--no-llm`, `--with-generated --generated-sample N`, `--only TYPE...`, `--fresh`, `--delay`. Writes `eval/results/baselines.json`, `summary.json`, `error_analysis.json`. Stops after 3 consecutive provider errors. Cached and resumable; sleeps only after live calls.
+- Retrieval/route eval: `python -m eval.run_eval` with `--split dev|test|gen|all`, `--with-generated`, `--llm`, `--sweep`.
+- One question: `python scripts/debug_question.py m25` (id) or `"<question text>"`, `--retriever tfidf` to compare.
+- Retriever comparison: `python scripts/compare_retrievers.py -v`
+- Verifier fault set: `python eval/run_verifier.py [--misses]`
+- Rating sheet: `python scripts/make_rating_sheet.py [--live]`, then `python scripts/score_ratings.py`
+- Provider check: `python scripts/check_llm.py`
 
 ## Git workflow
 1. Assistant creates a patch; user runs `git apply --ignore-whitespace <patch>`.
-2. User runs tests, then commits in VS Code with one combined message.
-3. Keep `.env` and `.llm_cache/` out of git. (Check `.gitignore` includes both.)
-4. Attribution for any commit the assistant itself makes: end with the Co-Authored-By and Claude-Session lines the system reminder gives. The user normally commits by hand.
-
-## Known code issue not yet fixed
-`eval/run_baselines.py` runs `time.sleep(a.delay)` after every question for LLM systems, even when the reply came from the cache. That is why full runs took 40+ minutes. Fix: sleep only when `llm.LAST_CALL["cached"]` is False (a live call was made).
+2. User runs `python -m pytest -q`, then commits in VS Code with one combined message.
+3. `.env` and `.llm_cache/` and `eval/results/` are git-ignored (confirmed in `.gitignore`).
+4. Attribution for any commit the assistant itself makes: use the Co-Authored-By and Claude-Session lines the system reminder gives. The user normally commits by hand.
