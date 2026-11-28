@@ -116,6 +116,12 @@ def _build_indexes():
 
 _AR_ROOT, _AR_LEMMA, _LAT_ROOT, _BARE_ROOT, _LAT_LEMMA, _LAT_EXACT, _CONCEPTS = _build_indexes()
 
+# Everyday spellings of a word form whose stored transliteration differs (the data writes حياة as "hayawah").
+_COMMON_SPELLINGS = {"hayat": "حيي", "hayah": "حيي", "hayaat": "حيي"}
+for _k, _root in _COMMON_SPELLINGS.items():
+    assert _root in ALIASES and _k not in _LAT_EXACT, _k
+    _LAT_EXACT[_k] = _root
+
 # ---- approximate spelling -------------------------------------------------------------------------
 # People type word forms by ear: "Jahar" for jahara, "Tibaka" for tabaq, "biyadih" for bi + yad + ih.
 # Two narrow rules, both applied only after every exact rule failed:
@@ -197,6 +203,7 @@ _DASHED = re.compile(r"(?<![\w'])((?:kh|sh|th|dh|gh|[a-z'ʿʾʻʼ‘’`´])(?:[
 # The surah's own name must not be read as the root ملك ("in Surah Al-Mulk").
 _SURAH_NAME = re.compile(r"\b(?:surah|sura|surat)\s+(?:al|an)?[-\s]?mulk\b|\bal[-\s]?mulk\b|سورة\s+الملك", re.I)
 _ARABIC_TOKEN = re.compile(r"[؀-ۿ]+")
+_DASHED_ARABIC = re.compile(r"(?<=[\u0621-\u064a])[-\u2010\u2011\u2013](?=[\u0621-\u064a])")
 _WORD = re.compile(r"[A-Za-z'ʿʾʻʼ‘’`´]+")
 
 
@@ -207,6 +214,7 @@ def resolve(question):
     Items keep their order of appearance in the question, one entry per root.
     """
     question = question.translate(_LATIN_FOLD)
+    question = _DASHED_ARABIC.sub("", question)       # س-م-و -> سمو
     question = _SURAH_NAME.sub(lambda m: " " * len(m.group()), question)  # keep positions stable
     found = {}  # root -> (position, item)
 
@@ -217,7 +225,11 @@ def resolve(question):
     for m in _ARABIC_TOKEN.finditer(question):
         tok = strip_arabic("".join(c for c in m.group() if unicodedata.category(c)[0] in "LM"))
         # try the token, then without a leading و/ف/ب/ل/ال prefix (وَالْحَيَاةَ -> حياة)
-        for cand in (tok, re.sub(r"^(?:[وفبلك])?(?:ال)?", "", tok)):
+        bare = re.sub(r"^(?:[وفبلك])?(?:ال)?", "", tok)
+        for cand in (tok, bare, tok[:-1] if len(tok) >= 4 and tok.endswith("ا") else "",
+                     bare[:-1] if len(bare) >= 4 and bare.endswith("ا") else ""):
+            if not cand:
+                continue
             if cand in _AR_ROOT:
                 add(_AR_ROOT[cand], "arabic", m.group(), m.start()); break
             if cand in _AR_LEMMA:

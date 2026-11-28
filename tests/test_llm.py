@@ -317,3 +317,11 @@ def test_gloss_claim_tolerates_wrapping_quotes_and_parentheses():
     assert verify._gloss_norm('"the birds"') == verify._gloss_norm("the birds")
     assert verify._gloss_norm("(the) creation") == verify._gloss_norm("the creation")
     assert verify._gloss_norm("a warner") != verify._gloss_norm("warners")
+
+
+class PromptRules(unittest.TestCase):
+    def test_prompt_matches_by_meaning_but_keeps_the_tafsir_refusal(self):
+        from rag import generate
+        self.assertIn("Match by meaning, not by exact words", generate.SYSTEM)
+        self.assertIn("does not relax rule 4", generate.SYSTEM)
+        self.assertIn("4. Never give rulings", generate.SYSTEM)

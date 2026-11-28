@@ -33,3 +33,13 @@ def test_a_fabricated_quote_is_still_rejected_next_to_a_real_one():
 
 def test_a_fabricated_quote_alone_is_still_rejected():
     assert _check('Ayah [67:23] says "Allah rewards the grateful with gold".')
+
+
+def test_gloss_match_ignores_the_datasets_parenthesised_function_words():
+    m = verify._gloss_match
+    assert m("the Most Gracious", "(of) the Most Gracious")      # k02: a correct claim was rejected
+    assert m("the Dominion", "(is) the Dominion")
+    assert m("creation", "(the) creation")
+    assert m('"the hearing"', "the hearing")
+    assert not m("the Most Merciful", "(of) the Most Gracious")  # a different meaning is still wrong
+    assert not m("", "(of) the Most Gracious") and not m("(of)", "(is)")

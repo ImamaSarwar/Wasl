@@ -250,6 +250,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--retriever", default=None)
     ap.add_argument("--with-generated", action="store_true")
+    ap.add_argument("--fresh", action="store_true",
+                    help="use ONLY eval/fresh.jsonl, the 32 untouched questions. Run it once, report it, then "
+                         "treat it as dev data (any fix made after seeing it makes it dev)")
     ap.add_argument("--generated-sample", type=int, default=0, metavar="N",
                     help="with --with-generated: use only N of the generated questions (evenly spread), "
                          "to save LLM quota")
@@ -262,7 +265,8 @@ def main():
     a = ap.parse_args()
 
     systems = [s for s in a.systems if not (a.no_llm and s in USES_LLM)]
-    files = ("questions.jsonl", "generated.jsonl") if a.with_generated else ("questions.jsonl",)
+    files = ("fresh.jsonl",) if a.fresh else \
+        ("questions.jsonl", "generated.jsonl") if a.with_generated else ("questions.jsonl",)
     qs = load("all", files)
     if a.only:
         qs = [q for q in qs if q["type"] in a.only]

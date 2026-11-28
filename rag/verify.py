@@ -70,6 +70,20 @@ def _gloss_norm(s):
     return _norm(s)
 
 
+def _gloss_match(claimed, stored):
+    """
+    A claimed gloss matches the stored one when they are equal after _gloss_norm, or when they are equal
+    once the dataset's parenthesised function words are dropped from both: the database writes
+    "(of) the Most Gracious" and "(is) the Dominion", and a model that says "the Most Gracious" is right.
+    """
+    a, b = _gloss_norm(claimed), _gloss_norm(stored)
+    if a == b:
+        return True
+    strip = lambda g: _norm(re.sub(r"\([^)]*\)", " ", g or ""))
+    c, d = strip(re.sub(r'["\u201c\u201d]', "", claimed or "")), strip(re.sub(r'["\u201c\u201d]', "", stored or ""))
+    return bool(c) and c == d
+
+
 def _canon(t):
     """
     Arabic spelling compared the way the dataset writes it. Keeps the vowels that tell words apart
@@ -267,7 +281,7 @@ def check(raw, intent, evidence, question=None, extra=None):
         lemma, gloss = c.get("lemma"), c.get("gloss")
         if lemma and not _lemma_ok(lemma, hits):
             errors.append(f"claim {i}: root {root} in ayah {n} has no form with lemma {lemma}")
-        if gloss and not any(_gloss_norm(gloss) == _gloss_norm(h.get("gloss") or "") for h in hits):
+        if gloss and not any(_gloss_match(gloss, h.get("gloss") or "") for h in hits):
             errors.append(f'claim {i}: no word of root {root} in ayah {n} has the meaning "{gloss}"')
 
     texts = _qnorm(" | ".join(idx["texts"]))
