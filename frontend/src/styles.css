@@ -392,6 +392,9 @@ select, input { font: inherit; padding: 6px 8px; border: 1px solid var(--border)
 .lesson-head h3 { margin: 12px 0 4px; }
 .lesson-source { margin: 0; font-size: 12px; color: var(--muted); }
 .lesson-source button { margin-left: 8px; }
+.ask-source { margin-top: 8px; }
+.ask-source.ai::before { content: "AI \00b7 "; font-weight: 600; }
+.ask-source.database::before { content: "Database \00b7 "; font-weight: 600; }
 .lesson h4 { display: flex; align-items: center; gap: 10px; margin: 20px 0 6px; font-family: var(--serif); font-size: 19px; color: var(--navy); }
 .lesson h4 span { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--gold); border-radius: 50%; font-size: 12px; color: var(--gold-deep); }
 .lesson p { margin: 4px 0; }

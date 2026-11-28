@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from . import queries, quiz
+from rag import retrieve
 from rag.pipeline import answer as rag_answer
 from rag.quiz_feedback import feedback as quiz_feedback
 from rag.tutor import lesson as root_lesson
@@ -21,6 +22,21 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+def _warm_up():
+    """Load the retriever once at start-up (MiniLM takes a few seconds), so the first question is not slow.
+    Never fails the server: with no model available, the first question reports the problem as before."""
+    try:
+        retrieve.get_retriever()
+    except Exception:
+        pass
+
+
+@app.on_event("startup")
+def _start_warm_up():
+    import threading
+    threading.Thread(target=_warm_up, daemon=True).start()
 
 
 @app.get("/api/health")

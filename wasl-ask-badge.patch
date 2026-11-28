@@ -1,0 +1,246 @@
+diff --git a/backend/main.py b/backend/main.py
+index df1ad07..bc92391 100644
+--- a/backend/main.py
++++ b/backend/main.py
+@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
+ from pydantic import BaseModel
+ 
+ from . import queries, quiz
++from rag import retrieve
+ from rag.pipeline import answer as rag_answer
+ from rag.quiz_feedback import feedback as quiz_feedback
+ from rag.tutor import lesson as root_lesson
+@@ -23,6 +24,21 @@ app.add_middleware(
+ )
+ 
+ 
++def _warm_up():
++    """Load the retriever once at start-up (MiniLM takes a few seconds), so the first question is not slow.
++    Never fails the server: with no model available, the first question reports the problem as before."""
++    try:
++        retrieve.get_retriever()
++    except Exception:
++        pass
++
++
++@app.on_event("startup")
++def _start_warm_up():
++    import threading
++    threading.Thread(target=_warm_up, daemon=True).start()
++
++
+ @app.get("/api/health")
+ def health():
+     return {"ok": True, "roots": len(queries.list_roots())}
+diff --git a/frontend/src/answerSource.js b/frontend/src/answerSource.js
+new file mode 100644
+index 0000000..4cd5865
+--- /dev/null
++++ b/frontend/src/answerSource.js
+@@ -0,0 +1,43 @@
++// Where did an /api/ask answer come from? The backend says so in generated_by ("llm" or "template") and
++// explains a fallback in verification_errors / llm_error. The Ask box shows it, the way the Root lesson and
++// the quiz feedback already do, so a learner can tell an AI-written answer from the database answer.
++//
++//   answerSource(res) -> { kind, text, canRetry, reason }
++//     kind: "ai" | "database" | "refused" | "none"
++export function answerSource(res) {
++  if (!res) return { kind: "none", text: "", canRetry: false, reason: "" };
++
++  if (res.refused) {
++    // Refused by a rule (out of scope, other surah, nothing found): nothing to label.
++    // Refused by the AI itself: show its one-line reason so a wrong refusal is visible, not silent.
++    const reason = res.generated_by === "llm" && res.llm_reason ? String(res.llm_reason) : "";
++    return { kind: "refused", text: "", canRetry: false, reason };
++  }
++
++  if (res.generated_by === "llm") {
++    return {
++      kind: "ai",
++      text: "Written by AI from the database and checked automatically. Compare it with the verse.",
++      canRetry: false,
++      reason: "",
++    };
++  }
++
++  if (res.verification_errors && res.verification_errors.length > 0) {
++    return {
++      kind: "database",
++      text: "The AI answer did not pass the automatic check, so this is the database answer.",
++      canRetry: true,
++      reason: "",
++    };
++  }
++  if (res.llm_error) {
++    return {
++      kind: "database",
++      text: "The AI is unavailable right now, so this is the database answer.",
++      canRetry: true,
++      reason: "",
++    };
++  }
++  return { kind: "database", text: "Database answer.", canRetry: false, reason: "" };
++}
+diff --git a/frontend/src/answerSource.test.js b/frontend/src/answerSource.test.js
+new file mode 100644
+index 0000000..1eb36d4
+--- /dev/null
++++ b/frontend/src/answerSource.test.js
+@@ -0,0 +1,51 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { answerSource } from "./answerSource.js";
++
++test("nothing to show before an answer exists", () => {
++  assert.equal(answerSource(null).kind, "none");
++  assert.equal(answerSource(undefined).text, "");
++});
++
++test("an AI-written, verified answer is labelled as such", () => {
++  const s = answerSource({ refused: false, generated_by: "llm", verification_errors: [] });
++  assert.equal(s.kind, "ai");
++  assert.match(s.text, /Written by AI/);
++  assert.equal(s.canRetry, false);
++});
++
++test("a verifier rejection says the database answer is shown, and allows a retry", () => {
++  const s = answerSource({ refused: false, generated_by: "template", verification_errors: ["quoted text is not in the evidence"] });
++  assert.equal(s.kind, "database");
++  assert.match(s.text, /did not pass the automatic check/);
++  assert.equal(s.canRetry, true);
++});
++
++test("a provider failure says the AI is unavailable, and allows a retry", () => {
++  const s = answerSource({ refused: false, generated_by: "template", verification_errors: [], llm_error: "could not reach the provider: TimeoutError" });
++  assert.equal(s.kind, "database");
++  assert.match(s.text, /unavailable/);
++  assert.equal(s.canRetry, true);
++});
++
++test("a plain database answer with no AI involved is just labelled", () => {
++  const s = answerSource({ refused: false, verification_errors: [] });
++  assert.deepEqual(s, { kind: "database", text: "Database answer.", canRetry: false, reason: "" });
++});
++
++test("a rule-based refusal has no badge and no reason", () => {
++  const s = answerSource({ refused: true, verification_errors: [] });
++  assert.equal(s.kind, "refused");
++  assert.equal(s.text, "");
++  assert.equal(s.reason, "");
++});
++
++test("an AI refusal shows the model's reason, so a wrong refusal is visible", () => {
++  const s = answerSource({ refused: true, generated_by: "llm", llm_reason: "The evidence does not contain the sound of Hell." });
++  assert.equal(s.kind, "refused");
++  assert.equal(s.reason, "The evidence does not contain the sound of Hell.");
++});
++
++test("a front-end error (refused, no generated_by) shows no reason", () => {
++  assert.equal(answerSource({ answer: "Error: x", refused: true, citations: [], verification_errors: [] }).reason, "");
++});
+diff --git a/frontend/src/components/AskBox.jsx b/frontend/src/components/AskBox.jsx
+index cfd3db2..04661b0 100644
+--- a/frontend/src/components/AskBox.jsx
++++ b/frontend/src/components/AskBox.jsx
+@@ -1,19 +1,19 @@
+ import { useState } from "react";
+ import { api } from "../api.js";
++import { answerSource } from "../answerSource.js";
+ 
+-// Chat box for the RAG assistant. Talks to POST /api/ask (a placeholder until Phase 4).
+-// It already renders the final response shape: answer, citations, refused, verification_errors.
++// Chat box for the RAG assistant. Talks to POST /api/ask (the same pipeline that was evaluated:
++// resolver -> evidence -> optional AI wording -> verifier -> database fallback).
++// Under each answer it says where the text came from (AI, checked automatically / database answer).
+ export default function AskBox({ onJumpToAyah }) {
+   const [q, setQ] = useState("");
+   const [res, setRes] = useState(null);
+   const [busy, setBusy] = useState(false);
+ 
+-  async function submit(e) {
+-    e.preventDefault();
+-    if (!q.trim()) return;
++  async function ask(question) {
+     setBusy(true);
+     try {
+-      setRes(await api.ask(q));
++      setRes(await api.ask(question));
+     } catch (err) {
+       setRes({ answer: `Error: ${err.message}`, citations: [], refused: true, verification_errors: [] });
+     } finally {
+@@ -21,6 +21,14 @@ export default function AskBox({ onJumpToAyah }) {
+     }
+   }
+ 
++  function submit(e) {
++    e.preventDefault();
++    if (!q.trim() || busy) return;
++    ask(q);
++  }
++
++  const source = answerSource(res);
++
+   return (
+     <section className="card">
+       <div className="card-head"><h2>Ask about the roots</h2></div>
+@@ -33,7 +41,7 @@ export default function AskBox({ onJumpToAyah }) {
+         <button disabled={busy}>{busy ? "..." : "Ask"}</button>
+       </form>
+       {res && (
+-        <div className={"answer" + (res.refused ? " refused" : "")}>
++        <div className={"answer" + (res.refused ? " refused" : "")} aria-live="polite">
+           <p>{res.answer}</p>
+           {res.citations?.length > 0 && (
+             <p className="cites">
+@@ -45,6 +53,15 @@ export default function AskBox({ onJumpToAyah }) {
+               ))}
+             </p>
+           )}
++          {source.text && (
++            <p className={"lesson-source ask-source " + source.kind} data-source={source.kind}>
++              {source.text}
++              {source.canRetry && (
++                <button className="notes-link" disabled={busy} onClick={() => ask(q)}>Try again</button>
++              )}
++            </p>
++          )}
++          {source.reason && <p className="lesson-source ask-source refused">The AI said: {source.reason}</p>}
+           {res.verification_errors?.length > 0 && (
+             <ul className="error">{res.verification_errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
+           )}
+diff --git a/frontend/src/styles.css b/frontend/src/styles.css
+index 9e2570e..2db3e4c 100644
+--- a/frontend/src/styles.css
++++ b/frontend/src/styles.css
+@@ -392,6 +392,9 @@ select, input { font: inherit; padding: 6px 8px; border: 1px solid var(--border)
+ .lesson-head h3 { margin: 12px 0 4px; }
+ .lesson-source { margin: 0; font-size: 12px; color: var(--muted); }
+ .lesson-source button { margin-left: 8px; }
++.ask-source { margin-top: 8px; }
++.ask-source.ai::before { content: "AI \00b7 "; font-weight: 600; }
++.ask-source.database::before { content: "Database \00b7 "; font-weight: 600; }
+ .lesson h4 { display: flex; align-items: center; gap: 10px; margin: 20px 0 6px; font-family: var(--serif); font-size: 19px; color: var(--navy); }
+ .lesson h4 span { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--gold); border-radius: 50%; font-size: 12px; color: var(--gold-deep); }
+ .lesson p { margin: 4px 0; }
+diff --git a/tests/test_backend_warmup.py b/tests/test_backend_warmup.py
+new file mode 100644
+index 0000000..8b82714
+--- /dev/null
++++ b/tests/test_backend_warmup.py
+@@ -0,0 +1,16 @@
++from backend import main
++from rag import retrieve
++
++
++def test_warm_up_loads_the_retriever(monkeypatch):
++    calls = []
++    monkeypatch.setattr(retrieve, "get_retriever", lambda *a, **k: calls.append(1))
++    main._warm_up()
++    assert calls == [1]
++
++
++def test_warm_up_never_raises(monkeypatch):
++    def boom(*a, **k):
++        raise RuntimeError("model not downloaded")
++    monkeypatch.setattr(retrieve, "get_retriever", boom)
++    main._warm_up()          # must not raise: the server still starts
