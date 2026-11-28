@@ -79,3 +79,15 @@ def test_scoring(tmp_path):
     assert s["unsupported"] == 1 and s["correct_full"] == 1 and s["correct_any"] == 2
     assert s["by_kind"]["meaning search"] == {"n": 2, "unsupported": 1, "correct_full": 1}
     assert sc.rate(1, 3).startswith("1/3 = 0.33")
+
+
+def test_agreement_between_two_raters():
+    def rows(c, s_):
+        return [{"n": str(i), "id": "x", "type": "semantic", "question": "q", "correct": a, "supported": b,
+                 "helpful": "y"} for i, (a, b) in enumerate(zip(c, s_), 1)]
+    a = rows("yyyy", "yyyn")
+    b = rows("yypy", "yyyn")
+    out = sc.agreement(a, b)
+    assert out["supported"]["agree"] == 1.0 and out["supported"]["kappa"] == 1.0
+    assert out["correct"]["agree"] == 0.75 and abs(out["correct"]["kappa"]) < 1e-9   # rater A never varies: chance-level
+    assert out["helpful"]["agree"] == 1.0

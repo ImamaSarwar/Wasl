@@ -1,0 +1,71 @@
+diff --git a/scripts/score_ratings.py b/scripts/score_ratings.py
+index 06ca378..c9c2a6b 100644
+--- a/scripts/score_ratings.py
++++ b/scripts/score_ratings.py
+@@ -3,6 +3,7 @@ Score the hand-rated sheet made by scripts/make_rating_sheet.py.
+ 
+     python scripts/score_ratings.py                     # eval/results/rating_sheet.csv
+     python scripts/score_ratings.py path/to/sheet.csv
++    python scripts/score_ratings.py mine.csv --agree theirs.csv   # also report agreement with a second rater
+ 
+ Reports, with 95% Wilson intervals: unsupported-claim rate (answers rated supported = n), correct rate,
+ helpful rate, and the same by question kind. Lists every unsupported answer so you can see what the
+@@ -66,8 +67,26 @@ def summary(rated):
+     return out
+ 
+ 
++def agreement(rows_a, rows_b):
++    """Two raters on the same sheet (matched by row number n): % agreement and Cohen's kappa per column."""
++    ra, rb = {r["n"]: r for r in score(rows_a)[0]}, {r["n"]: r for r in score(rows_b)[0]}
++    out = {}
++    for name, key in (("correct", "c"), ("supported", "s"), ("helpful", "h")):
++        pairs = [(ra[n][key], rb[n][key]) for n in ra if n in rb]
++        if not pairs:
++            continue
++        po = sum(a == b for a, b in pairs) / len(pairs)
++        cats = {x for p in pairs for x in p}
++        pe = sum((sum(a == c for a, _ in pairs) / len(pairs)) * (sum(b == c for _, b in pairs) / len(pairs))
++                 for c in cats)
++        out[name] = {"n": len(pairs), "agree": po, "kappa": (po - pe) / (1 - pe) if pe < 1 else float("nan")}
++    return out
++
++
+ def main():
+-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "eval" / "results" / "rating_sheet.csv"
++    args = [a for a in sys.argv[1:] if a != "--agree"]
++    other = Path(args[1]) if "--agree" in sys.argv[1:] and len(args) > 1 else None
++    path = Path(args[0]) if args else ROOT / "eval" / "results" / "rating_sheet.csv"
+     rated, problems, skipped = score(read(path))
+     for p in problems:
+         print("PROBLEM:", p)
+@@ -84,6 +103,10 @@ def main():
+     print(f"{'kind':<16}| n  | unsupported | correct (fully)")
+     for k, v in s["by_kind"].items():
+         print(f"{k:<16}| {v['n']:<2} | {v['unsupported']}/{v['n']:<9} | {v['correct_full']}/{v['n']}")
++    if other:
++        print("\nagreement with the second rater:")
++        for name, v in agreement(read(path), read(other)).items():
++            print(f"  {name:<10} {v['agree']:.0%} of {v['n']} rows agree, Cohen's kappa {v['kappa']:.2f}")
+     bad = [r for r in rated if r["s"] == "n"]
+     if bad:
+         print("\nanswers rated unsupported (the verifier let these through):")
+diff --git a/tests/test_rating_sheet.py b/tests/test_rating_sheet.py
+index 8853922..5a09a78 100644
+--- a/tests/test_rating_sheet.py
++++ b/tests/test_rating_sheet.py
+@@ -79,3 +79,15 @@ def test_scoring(tmp_path):
+     assert s["unsupported"] == 1 and s["correct_full"] == 1 and s["correct_any"] == 2
+     assert s["by_kind"]["meaning search"] == {"n": 2, "unsupported": 1, "correct_full": 1}
+     assert sc.rate(1, 3).startswith("1/3 = 0.33")
++
++
++def test_agreement_between_two_raters():
++    def rows(c, s_):
++        return [{"n": str(i), "id": "x", "type": "semantic", "question": "q", "correct": a, "supported": b,
++                 "helpful": "y"} for i, (a, b) in enumerate(zip(c, s_), 1)]
++    a = rows("yyyy", "yyyn")
++    b = rows("yypy", "yyyn")
++    out = sc.agreement(a, b)
++    assert out["supported"]["agree"] == 1.0 and out["supported"]["kappa"] == 1.0
++    assert out["correct"]["agree"] == 0.75 and abs(out["correct"]["kappa"]) < 1e-9   # rater A never varies: chance-level
++    assert out["helpful"]["agree"] == 1.0
