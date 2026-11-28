@@ -52,4 +52,7 @@ Topic words like "disbelievers" routed to root evidence and hid the real answer.
 ## Known behaviour to remember
 - Answers can still say "forms" when they mean lemmas (check before the final paper).
 - Prompt-only Gemini does as well or better on meaning search and false refusals, but worse on root precision/recall and cannot state verified counts. Wasl's advantage is verifiability, counts and the fallback, not meaning-search accuracy.
+- **The verifier ignores Arabic vowel marks** when it checks Arabic words: a mis-vowelled word (`عِنَد` for `عِند`) passes. Found by hand-rating (g055). Exact matching is hard because case endings differ between words and lemmas, so it is a documented gap, not patched.
+- **Compare answers list each root's forms but rarely state the contrast** (4 of 5 rated compare answers, helpful = partly). Facts are right; the question's "difference" is not answered.
+- The model sometimes paraphrases an ayah loosely (i04 turned "you do not see any inconsistency" into something the ayah "asks") and links a concept root loosely (k03 listed "confess" under knowing).
 - flash-lite over-refuses when the question's wording differs from the translation's wording (m03, m18, f24).

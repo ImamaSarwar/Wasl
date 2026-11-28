@@ -41,6 +41,17 @@ Decision: keep translation-only; send 5 candidates to the LLM (`TOP_K_LLM`). Sti
 ## Verifier fault set (`eval/run_verifier.py`)
 480 drafts: 123 good, 357 faulty over 15 fault kinds. Caught 357/357 = 1.00 [0.99–1.00]; good drafts wrongly rejected 0/123. These faults are synthetic and the verifier was built for them: report as "by construction", not as real-world recall.
 
+## Hand-rated answers (30 LLM-written answers, `scripts/make_rating_sheet.py` + `scripts/score_ratings.py`)
+Sample: 30 answers the LLM wrote and the verifier accepted, drawn at random (seed 67) from the dev, fresh and generated questions (10 meaning search, 10 root/word, 5 compare, 5 concept), each rated against the exact evidence the model saw. `eval/results/rating_sheet_*.csv` (git-ignored) hold the sheets.
+| Rater | Unsupported claim | Correct fully (partly) | Helpful fully |
+|---|---|---|---|
+| Huzaifa (primary, all 30 rows) | 1/30 = 0.03 [0.01–0.17] | 27/30 (30/30) | 20/30 = 0.67 [0.49–0.81] |
+| Claude (second rater, AI) | 2/30 = 0.07 [0.02–0.21] | 28/30 (30/30) | 22/30 = 0.73 [0.56–0.86] |
+Agreement: correct 97% (kappa 0.78), supported 97% (kappa 0.65), helpful 87% (kappa 0.68). Caveat: the user may have seen the AI's sheet before rating, which would inflate agreement.
+Disagreements: #7 k03 (user: supported, AI: unsupported, "confess" listed under knowing); #9 i04 (user and AI differ on correctness: the answer turns "you do not see any inconsistency" into something the ayah "asks"); #10 and #22 (user rated helpfulness lower: incomplete list, lemma instead of surface forms); #19 (both: unsupported).
+**Strict reading:** if the rule "supported = n when the answer states something the evidence does not say or contradicts" is applied consistently, #7, #9 and #19 are unsupported: 3/30 = 0.10 [0.04–0.26]. Report the primary 1/30 with this sensitivity range (1–3 of 30), never the point value alone.
+Unsupported answers: #19 g055 (Arabic written `عِنَد`, extra fatha; the verifier compares Arabic without vowel marks) is the one both raters agree on. Helpfulness weak spots: compare answers list but do not contrast (4 of 5), incomplete lists (i09), lemma instead of surface forms (g013).
+
 ## Held-out round 1 (Imama's questions, before the final fixes; now consumed)
 51/62 pass; routing 28/35; root accuracy 15/19; refusals 24/27; false refusals 6/35 (17%); hit@3 12/14 through the pipeline.
 
@@ -52,7 +63,7 @@ Decision: keep translation-only; send 5 candidates to the LLM (`TOP_K_LLM`). Sti
 | False refusals | <=10% | 5% [2–11] dev; 12% [4–31] fresh | Borderline |
 | p95 latency | <5 s | 1.80 s dev, 4.27 s fresh, but 9.4–9.7 s in earlier runs with 503 retries | Depends on provider health |
 | Invalid citations | 0 | 0 | Met |
-| Unsupported-claim rate | (promised) | **not measured yet** | Rating sheet built, rating pending |
+| Unsupported-claim rate | (promised) | 1/30 = 0.03 [0.01–0.17] (user); 3/30 = 0.10 [0.04–0.26] strict reading | Measured on n=30, wide interval |
 Never claim the held-out numbers support the proposal targets without these caveats.
 
 ## Earlier results worth remembering

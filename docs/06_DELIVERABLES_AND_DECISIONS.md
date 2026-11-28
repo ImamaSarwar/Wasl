@@ -16,6 +16,7 @@
 - **Keep the translation-only retriever** (2026-11-28 comparison); send 5 candidates to the LLM instead of changing the ranking.
 - **Prompt rule 10** kept because refusals correct stayed 58/58 and false refusals fell to 5%.
 - **No phrase hacks for m22/m33**; report them as limitations.
+- **Hand-rating with two raters:** the user rated all 30 answers (primary); Claude rated them independently as a second rater and agreement was reported with kappa. The honest headline is the user's 1/30 with the strict-reading range (up to 3/30), not a single clean number.
 - **Fresh set is dev data after the first run + fixes;** a human-written held-out batch is still wanted.
 
 ## Bugs found and fixed (do not reintroduce)
@@ -38,6 +39,9 @@
 - A careless `git checkout -- .` in the assistant's scratch clone reverted its own work once; everything was rebuilt from the patch files. Never run destructive git commands on a working copy that holds uncommitted work.
 - When the assistant ran an offline system on the fresh set to test a flag, it saw failures before the real run. Do not peek at a test set you are about to run once.
 - Redirecting PowerShell output with `*>` fails on Arabic (cp1252) and writes UTF-16; use `PYTHONUTF8=1` and `Out-File -Encoding utf8`.
+
+- The user opened the rating sheet in Google Sheets and Excel: CSV must be saved as "CSV UTF-8" or the Arabic breaks. The scorer reads columns by header name, so do not rename or reorder them.
+- Hand-rating found two things automatic checks missed (Arabic vowel marks; a loosely paraphrased ayah). Automatic metrics alone overstate answer quality.
 
 ## Things the assistant must not do
 - Claim the held-out or fresh numbers support the proposal targets without stating the caveats (dev data, n, intervals).

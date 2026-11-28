@@ -11,7 +11,7 @@ Wasl (Quran Root Explorer) for **Surah Al-Mulk (67)**. Course project for GenAI 
 Assignment 3 (the "AI Evaluation Slides or Dashboard") is **submitted**, including the cost slide. The main deadline is far away, so quality beats speed.
 
 ## Where things stand (one paragraph)
-The RAG + LLM pipeline is functionally complete and tested (253 tests): scope gates, a resolver with approximate spelling, root/concept/semantic evidence from SQLite, a three-zone MiniLM retriever, optional Gemini wording, a verifier, and a database-only fallback. The evaluation is done and committed: five-system comparison on 170 questions, a 32-question AI-written fresh set, a retriever comparison, and a 480-draft verifier fault set. What is still missing is the **hand-rated unsupported-claim rate** (a rating sheet and scorer are built; the rating itself is not done), a **human-written fresh test batch** from Imama, and the final proposal/paper/slide updates (deferred on purpose by the user).
+The RAG + LLM pipeline is functionally complete and tested (253 tests): scope gates, a resolver with approximate spelling, root/concept/semantic evidence from SQLite, a three-zone MiniLM retriever, optional Gemini wording, a verifier, and a database-only fallback. The evaluation is done and committed: five-system comparison on 170 questions, a 32-question AI-written fresh set, a retriever comparison, and a 480-draft verifier fault set. The hand-rating of 30 answers is **done** (unsupported-claim rate 1/30 by the user, 2/30 by an AI second rater; see `04`). What is still missing is a **human-written fresh test batch** from Imama and the final proposal/paper/slide updates (deferred on purpose by the user).
 
 ## Files in this handoff
 | File | What it holds |

@@ -2,16 +2,8 @@
 
 The RAG/LLM code is functionally complete. What remains is measurement, one honest test, and the final write-up. The user has said NOT to update the proposal, paper or slides yet.
 
-## 1. Hand-rate 30 answers (the missing metric)
-The proposal promises an unsupported-claim rate; nothing measures it yet. Tools are built (`wasl-rating-sheet`):
-```powershell
-python scripts/make_rating_sheet.py
-```
-Writes `eval/results/rating_sheet.csv` (30 LLM-written answers, from the reply cache, free; add `--live` to fill any that are not cached). Open it in Excel. For each row read the answer next to `evidence_shown` (the exact text the model saw) and fill: `correct` y/p/n, `supported` y/n (any outside fact, number or quote = n), `helpful` y/p/n. Then:
-```powershell
-python scripts/score_ratings.py
-```
-Prints the unsupported-claim rate with a Wilson interval, correct/helpful rates, a per-kind table, and lists unsupported answers. Have Imama rate a subset blind to report agreement. State in the paper that rating was done by the authors (n = 30, wide interval).
+## 1. Hand-rating: DONE (2026-11-29)
+30 answers rated by the user, second rater Claude; results and caveats in `04`. Remaining optional step: ask Imama to rate 10 rows blind (the user may have seen the AI's sheet first), and decide whether #7 and #9 count as unsupported (strict reading gives 3/30). To rerun or extend: `python scripts/make_rating_sheet.py [--live]`, then `python scripts/score_ratings.py rating_sheet.csv --agree other.csv`.
 
 ## 2. Label decisions (the user's call)
 - **i08** ("what event is the promise referring to"): interpretive, refusing is right. Relabel to expected-refuse (type `out_of_scope`, `expect: {"refused": true}`).
@@ -21,6 +13,8 @@ Prints the unsupported-claim rate with a Wilson interval, correct/helpful rates,
 Ask Imama for about 20 NEW questions she has not shown anyone, written by a human. Put them in a new file (for example `eval/heldout2.jsonl`, split `heldout2`), add a flag like `--fresh` for it, run once with `hybrid_llm prompt_only hybrid_db`, report, then treat as dev. `eval/fresh.jsonl` can no longer serve this purpose.
 
 ## 4. Optional remaining RAG/LLM work (only if time)
+- Compare questions: answers list each root's forms without a contrast (rated "partly helpful" 4 of 5). A prompt rule for compare ("state one difference using only the evidence") could fix it; re-run the 170 and require refusals correct to stay 58/58 and a fresh rating of the compare answers.
+- Verifier: Arabic vowel marks are not compared (g055). Fixing it needs care with case endings (word vs lemma).
 - Known over-refusals (m03, m18, f24) come from the model being literal; more prompt rules risk looser refusals. If tried, re-run the full 170 and require refusals correct to stay at 58/58.
 - Retrieval limits m17, m22, m33 are documented; fixes would be vocabulary hacks.
 - Check whether answers still say "forms" when they mean lemmas.
