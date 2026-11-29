@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
+import { awardBadges } from "../badges.js";
 import { getStorage } from "../notesStore.js";
 import { loadAttempts } from "../quizStore.js";
 import {
   REVIEW_AFTER_DAYS, SKILLS, confusedPairs, revisionList, rootProgress, skillScores, weakestSkill,
 } from "../progress.js";
+import Badges from "./Badges.jsx";
 
 // The learner's progress, worked out from the quiz answers saved in this browser.
 
@@ -21,6 +23,8 @@ export default function Dashboard({ active, ayahs, totalRoots, onPractise, onOpe
   const words = useMemo(
     () => Object.fromEntries(ayahs.flatMap((a) => a.words.map((w) => [w.word_id, { ...w, ayah: a.ayah }]))),
     [ayahs]);
+  // Also awards anything already reached by answers saved before badges existed.
+  const badges = useMemo(() => (active ? awardBadges(getStorage(), totalRoots).badges : []), [active, totalRoots]);
   const [showRoots, setShowRoots] = useState(false);
 
   if (!active) return null;
@@ -34,6 +38,7 @@ export default function Dashboard({ active, ayahs, totalRoots, onPractise, onOpe
           <p className="hint">Take a quiz and your learned roots and revision topics will appear on this page.</p>
           <button className="btn-royal" onClick={onPractise}>Take your first quiz</button>
         </section>
+        <Badges badges={badges} />
       </div>
     );
   }
@@ -61,6 +66,8 @@ export default function Dashboard({ active, ayahs, totalRoots, onPractise, onOpe
           <div><dt>Answered correctly</dt><dd>{Math.round((right / attempts.length) * 100)}%</dd></div>
         </dl>
       </section>
+
+      <Badges badges={badges} />
 
       <section className="card quiz-card">
         <h3>Revise next</h3>

@@ -411,3 +411,26 @@ select, input { font: inherit; padding: 6px 8px; border: 1px solid var(--border)
 /* Quiz: adaptive selection note, revision tag, AI feedback */
 .quiz-adapt { margin: 10px auto 0; max-width: 46ch; padding: 8px 14px; font-size: 13px; color: var(--navy); background: #fbf7ec; border: 1px solid var(--gold-line); border-radius: 10px; }
 .quiz-tag { padding: 1px 8px; border: 1px solid var(--gold); border-radius: 999px; font-size: 10px; letter-spacing: .14em; color: var(--gold-deep); background: #fbf7ec; }
+
+/* ===== Badges (arched tiles like the quiz levels, medallions like the score ring) ===== */
+.badge-count { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold-deep); }
+.badge-grid { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.badge { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 10px 14px; text-align: center; border: 1px dashed var(--gold-line); border-radius: 100px 100px 14px 14px; }
+.badge.earned { border-style: solid; border-color: var(--gold); background: #fbf6e7; }
+.badge-medal { flex: none; width: 52px; height: 52px; margin-bottom: 6px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--gold-line); font-family: var(--serif); font-size: 21px; font-weight: 600; line-height: 1; color: var(--muted); background: var(--card); }
+.badge-medal[lang="ar"] { font-family: var(--arabic); font-weight: 400; }
+.badge-medal.earned { color: #f3e6bd; background: var(--navy); border-color: var(--gold); box-shadow: 0 0 0 3px var(--card), 0 0 0 4px var(--gold); }
+.badge-name { font-family: var(--serif); font-size: 18px; font-weight: 600; line-height: 1.2; color: var(--navy); }
+.badge:not(.earned) .badge-name { color: var(--muted); }
+.badge-about { flex: 1; font-size: 12px; color: var(--muted); }
+.badge-foot { width: 100%; padding-top: 9px; border-top: 1px solid var(--border); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold-deep); }
+.badge-foot .meter { display: block; margin-bottom: 5px; }
+.badge-new { max-width: 420px; margin: 22px auto 0; padding: 12px 18px 6px; background: #fbf7ec; border: 1px solid var(--gold-line); border-radius: 12px; }
+.card .badge-new h3 { margin: 0 0 4px; }
+.badge-new ul { list-style: none; margin: 0; padding: 0; }
+.badge-new li { display: flex; align-items: center; gap: 18px; padding: 10px 4px; text-align: left; }
+.badge-new li + li { border-top: 1px solid var(--border); }
+.badge-new .badge-medal { margin: 0; }
+.badge-new b { display: block; font-family: var(--serif); font-size: 19px; color: var(--navy); }
+.badge-new small { display: block; font-size: 12px; color: var(--muted); }
+@media (max-width: 620px) { .badge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

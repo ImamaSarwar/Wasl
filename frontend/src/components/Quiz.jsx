@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { getStorage } from "../notesStore.js";
 import { SKILLS, quizFocus } from "../progress.js";
-import { loadAttempts, makeAttempt, saveAttempt } from "../quizStore.js";
+import { awardBadges } from "../badges.js";
+import { loadAttempts, makeAttempt, makeResult, saveAttempt, saveResult } from "../quizStore.js";
+import { BadgeMedal } from "./Badges.jsx";
 
 // The practice area: choose a level -> answer one question at a time -> see the result.
 // Questions and answer keys come from the database (GET /api/quiz). Adaptive selection (rule-based): the
@@ -17,10 +19,11 @@ const LEVELS = [
 ];
 const TYPE_NAMES = { vocabulary: "Vocabulary", root: "Root", morphology: "Grammar", contextual: "Context" };
 
-export default function Quiz({ ayahsByNum, onOpenAyah }) {
+export default function Quiz({ ayahsByNum, totalRoots, onOpenAyah }) {
   const [quiz, setQuiz] = useState(null);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState([]); // chosen option id per question
+  const [newBadges, setNewBadges] = useState([]); // earned during this quiz, shown with the result
   const [loading, setLoading] = useState(null);
   const [error, setError] = useState(null);
   const top = useRef(null);
@@ -37,6 +40,7 @@ export default function Quiz({ ayahsByNum, onOpenAyah }) {
       setQuiz(next);
       setIndex(0);
       setAnswers([]);
+      setNewBadges([]);
     } catch {
       setError("Could not load the quiz. Check that the backend is running, then try again.");
     } finally {
@@ -51,15 +55,22 @@ export default function Quiz({ ayahsByNum, onOpenAyah }) {
 
   function choose(id) {
     if (answers[index]) return; // one answer per question
-    setAnswers((prev) => { const next = [...prev]; next[index] = id; return next; });
-    saveAttempt(getStorage(), makeAttempt(quiz.level, quiz.questions[index], id));
+    const next = [...answers];
+    next[index] = id;
+    setAnswers(next);
+    const storage = getStorage();
+    saveAttempt(storage, makeAttempt(quiz.level, quiz.questions[index], id));
+    // Saved on the last answer, so the quiz counts even if "See result" is never pressed.
+    if (index === quiz.questions.length - 1) saveResult(storage, makeResult(quiz, next));
+    const { fresh } = awardBadges(storage, totalRoots);
+    if (fresh.length) setNewBadges((prev) => [...prev, ...fresh]);
   }
 
   let screen;
   if (!quiz) {
     screen = <LevelPicker onStart={start} loading={loading} focus={focus} />;
   } else if (index >= quiz.questions.length) {
-    screen = <Result quiz={quiz} answers={answers} loading={loading} onRetry={() => start(quiz.level)}
+    screen = <Result quiz={quiz} answers={answers} newBadges={newBadges} loading={loading} onRetry={() => start(quiz.level)}
                      onChangeLevel={() => setQuiz(null)} onOpenAyah={onOpenAyah} />;
   } else {
     screen = <Question key={`${quiz.seed}-${index}`} quiz={quiz} index={index} chosen={answers[index]}
@@ -229,7 +240,7 @@ function Question({ quiz, index, chosen, ayahsByNum, onChoose, onNext, onQuit, o
   );
 }
 
-function Result({ quiz, answers, loading, onRetry, onChangeLevel, onOpenAyah }) {
+function Result({ quiz, answers, newBadges, loading, onRetry, onChangeLevel, onOpenAyah }) {
   const qs = quiz.questions;
   const isRight = (q, i) => answers[i] === q.answer;
   const score = qs.filter(isRight).length;
@@ -254,6 +265,20 @@ function Result({ quiz, answers, loading, onRetry, onChangeLevel, onOpenAyah }) 
           );
         })}
       </dl>
+
+      {newBadges.length > 0 && (
+        <div className="badge-new" role="status">
+          <h3>{newBadges.length === 1 ? "New badge earned" : "New badges earned"}</h3>
+          <ul>
+            {newBadges.map((b) => (
+              <li key={b.id}>
+                <BadgeMedal badge={b} />
+                <span><b>{b.name}</b><small>{b.about}</small></span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="quiz-foot centre">
         <button className="btn-royal" onClick={onRetry} disabled={!!loading}>New {quiz.level} quiz</button>

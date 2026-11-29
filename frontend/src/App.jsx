@@ -231,7 +231,7 @@ export default function App() {
       </main>
 
       <div hidden={view !== "practice"}>
-        <Quiz ayahsByNum={ayahsByNum} onOpenAyah={openInReader} />
+        <Quiz ayahsByNum={ayahsByNum} totalRoots={roots.length} onOpenAyah={openInReader} />
       </div>
 
       <div hidden={view !== "dashboard"}>
