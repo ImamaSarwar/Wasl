@@ -1,5 +1,5 @@
 // Where did an /api/ask answer come from? The backend says so in generated_by ("llm" or "template") and
-// explains a fallback in verification_errors / llm_error. The Ask box shows it, the way the Root lesson and
+// explains a fallback in verification_errors / llm_error. The assistant panel shows it, the way the Root lesson and
 // the quiz feedback already do, so a learner can tell an AI-written answer from the database answer.
 //
 //   answerSource(res) -> { kind, text, canRetry, reason }

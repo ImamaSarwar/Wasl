@@ -7,7 +7,7 @@ import ReaderHeader from "./components/ReaderHeader.jsx";
 import AyahLine from "./components/AyahLine.jsx";
 import HoverCard from "./components/HoverCard.jsx";
 import RootPanel from "./components/RootPanel.jsx";
-import AskBox from "./components/AskBox.jsx";
+import ChatWidget from "./components/ChatWidget.jsx";
 import DebugPanel from "./components/DebugPanel.jsx";
 import ViewSwitch from "./components/ViewSwitch.jsx";
 import Quiz from "./components/Quiz.jsx";
@@ -225,7 +225,6 @@ export default function App() {
             onHover={onHover}
             onJumpToAyah={jumpToAyah}
           />
-          <AskBox onJumpToAyah={jumpToAyah} />
           <DebugPanel />
         </aside>
       </main>
@@ -244,6 +243,9 @@ export default function App() {
         Data: Quranic Arabic Corpus (Kais Dukes, GPL), quran-morphology (mustafa0x), Tanzil.net (text unmodified).
         Recitations and tafsir via Tarteel QUL; audio is streamed from the links in those files.
       </footer>
+
+      {/* Available on every view; a cited ayah opens in the reader. */}
+      <ChatWidget onJumpToAyah={view === "read" ? jumpToAyah : openInReader} />
 
       <HoverCard hover={hover} />
     </div>

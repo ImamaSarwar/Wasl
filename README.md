@@ -22,10 +22,11 @@ Wasl ("connection") is a web app that teaches the vocabulary of **Surah Al-Mulk*
 | Root Tutor (F11) | Built; Gemini run not yet scored |
 | Quiz with AI feedback and adaptive question selection (F14) | Built and evaluated |
 | Progress dashboard (F15) | Built and tested |
+| Reward badges (on the dashboard and quiz result) | Built and tested |
 | Goal-based lessons (F12) | Not built |
 | Root comparison view (F13) | Partly built (comparison questions in the assistant) |
 | Data cross-check (F16) | Partly built (two-source morphology diff; API sync not built) |
-| Automated tests | 223 backend + 28 frontend, all passing |
+| Automated tests | 223 backend + 46 frontend, all passing |
 | Docker, CI, public deployment, AI call logging | **Not built yet** (see "Docker" below) |
 
 ---
@@ -51,7 +52,7 @@ SQLite database (data/quran.db), read-only, built from data/raw by scripts/build
 | Quiz feedback (`POST /api/quiz/feedback`) | Gemini explains a wrong answer | Server re-grades; each sentence checked against the evidence for its own option; template fallback |
 | Everything else (text, roots, grammar, quiz questions and keys, adaptive selection, dashboard) | None | Deterministic code over the database or the browser's stored answers |
 
-Notes and quiz progress are stored only in your browser and are never sent to the server.
+Notes, quiz progress and badges are stored only in your browser and are never sent to the server.
 
 ---
 
@@ -186,7 +187,7 @@ pip install pytest            # once
 python -m pytest -q           # 223 backend tests
 
 cd frontend
-npm test                      # 28 frontend tests
+npm test                      # 46 frontend tests
 cd ..
 ```
 
@@ -222,7 +223,7 @@ Full numbers, error analysis and what is still missing are in the Product Evalua
 backend/        FastAPI app (main.py), SQL queries, plain-English grammar, quiz generator
 rag/            Assistant package: gates, resolver, retrievers, evidence, Gemini client,
                 generators (assistant, Root Tutor, quiz feedback) and verifiers
-frontend/       React app (Vite, d3): reader, root tree, assistant, quiz, dashboard
+frontend/       React app (Vite, d3): reader, root tree, floating assistant, quiz, dashboard, badges
 scripts/        build_db.py and data import, diff and debugging tools
 data/           raw sources, corrections.csv, CREDITS.md (quran.db is generated)
 eval/           test sets, baselines, verifier fault sets, quiz-feedback evaluation

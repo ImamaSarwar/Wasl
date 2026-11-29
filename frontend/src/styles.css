@@ -25,7 +25,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
 
-.app { max-width: 1280px; margin: 0 auto; padding: 0 16px 32px; }
+.app { max-width: 1280px; margin: 0 auto; padding: 0 16px 96px; } /* bottom room for the chat button */
 .top-bar { position: sticky; top: 0; z-index: 20; display: flow-root; margin: 0 -16px 10px; padding: 0 16px 6px; background: var(--bg); }
 .top-bar > header { text-align: center; padding: 26px 0 14px; }
 .top-bar > header h1 { margin: 0; font-family: var(--serif); font-weight: 600; font-size: 44px; letter-spacing: .16em; text-transform: uppercase; color: var(--navy); line-height: 1.1; }
@@ -35,8 +35,8 @@ footer { margin-top: 24px; font-size: 12px; color: var(--muted); }
 
 [hidden] { display: none !important; }
 main { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-aside { position: sticky; top: var(--bar-h); max-height: calc(100vh - var(--bar-h) - 8px); overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; }
-@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } aside { position: static; max-height: none; overflow: visible; } }
+aside { position: sticky; top: var(--bar-h); max-height: calc(100vh - var(--bar-h) - 8px); overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; padding-bottom: 72px; }
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } aside { position: static; max-height: none; overflow: visible; padding-bottom: 0; } }
 
 .card { background: var(--card); border: 1px solid var(--gold-line); border-radius: 14px; padding: 18px 22px; box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 8px 28px -18px rgba(22,26,53,.35); }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -130,7 +130,7 @@ select, input { font: inherit; padding: 6px 8px; border: 1px solid var(--border)
 .chip-ayahs { font-size: 12px; color: var(--muted); }
 .link { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; padding: 0 2px; text-decoration: underline; }
 
-/* Ask box + debug */
+/* Assistant form and answers + debug */
 .ask-form { display: flex; gap: 8px; }
 .ask-form input { flex: 1; }
 .ask-form button { background: var(--navy); color: #f3e6bd; border: 0; border-radius: 8px; padding: 6px 18px; cursor: pointer; letter-spacing: .06em; }
@@ -434,3 +434,35 @@ select, input { font: inherit; padding: 6px 8px; border: 1px solid var(--border)
 .badge-new b { display: block; font-family: var(--serif); font-size: 19px; color: var(--navy); }
 .badge-new small { display: block; font-size: 12px; color: var(--muted); }
 @media (max-width: 620px) { .badge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ===== Assistant: floating button and chat panel ===== */
+.chat-fab { position: fixed; z-index: 25; right: 20px; bottom: 20px; width: 58px; height: 58px; display: grid; place-items: center; padding: 0; color: #f3e6bd; background: var(--navy); border: 1px solid var(--gold); border-radius: 50%; box-shadow: 0 0 0 3px var(--card), 0 0 0 4px var(--gold-line), 0 14px 30px -10px rgba(22,26,53,.55); cursor: pointer; transition: background .12s, transform .12s; }
+.chat-fab:hover { background: var(--navy-2); transform: translateY(-2px); }
+.chat-fab:focus-visible, .chat-close:focus-visible, .chat-example:focus-visible, .ask-form button:focus-visible { outline: 3px solid rgba(176,138,46,.65); outline-offset: 4px; }
+.chat-panel { position: fixed; z-index: 25; right: 20px; bottom: 94px; width: min(410px, calc(100vw - 40px)); height: min(620px, calc(100vh - 114px)); display: flex; flex-direction: column; overflow: hidden; background: var(--card); border: 1px solid var(--gold); border-top-width: 3px; border-radius: 14px; box-shadow: 0 0 0 4px rgba(219,200,143,.25), 0 24px 50px -16px rgba(22,26,53,.45); animation: chat-in .16s ease-out; }
+@keyframes chat-in { from { opacity: 0; transform: translateY(10px); } }
+.chat-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px 10px 18px; border-bottom: 1px solid var(--gold-line); }
+.chat-head h2 { margin: 0; font-family: var(--serif); font-weight: 600; font-size: 22px; line-height: 1.25; color: var(--navy); }
+.chat-head p { margin: 0; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold-deep); }
+.chat-close { flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; color: var(--gold-deep); background: transparent; border: 1px solid var(--gold-line); border-radius: 50%; cursor: pointer; }
+.chat-close:hover { color: var(--navy); border-color: var(--gold); background: var(--accent-soft); }
+.chat-thread { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 18px; }
+.chat-empty { text-align: center; }
+.chat-empty .title-ar { text-align: center; }
+.chat-empty p { margin: 4px 0 16px; color: var(--muted); }
+.chat-example { display: block; width: 100%; margin-top: 8px; padding: 9px 14px; font: inherit; font-size: 13px; color: var(--navy); background: var(--card); border: 1px solid var(--gold-line); border-radius: 12px; cursor: pointer; }
+.chat-example:hover { border-color: var(--gold); background: var(--accent-soft); }
+.chat-question { width: fit-content; max-width: 85%; margin: 6px 0 0 auto; padding: 8px 14px; color: #f3e6bd; background: var(--navy); border-radius: 14px 14px 4px 14px; overflow-wrap: anywhere; }
+.chat-thread .answer { margin: 10px 0 14px; overflow-wrap: anywhere; }
+.chat-thread .answer p { margin: 4px 0; white-space: pre-line; }
+.chat-thread .answer .ask-source { margin-top: 8px; }
+.chat-panel .ask-form { padding: 12px 14px; border-top: 1px solid var(--border); }
+.chat-panel .ask-form input { min-width: 0; }
+.ask-form button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 560px) {
+  .chat-panel { inset: 0; width: auto; height: 100dvh; border-width: 3px 0 0; border-radius: 0; box-shadow: none; }
+  .chat-panel .ask-form input { font-size: 16px; } /* stops phones zooming in on focus */
+  .chat.open .chat-fab { display: none; } /* it would cover the Ask button; the header has the close button */
+  .chat-fab { right: 14px; bottom: 14px; }
+}
+.chat-panel .ask-form input:focus-visible { outline: 3px solid rgba(176,138,46,.45); outline-offset: 1px; border-color: var(--gold); }
