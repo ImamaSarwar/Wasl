@@ -24,6 +24,9 @@
   "speak|speaking|spoken|speech|conceal|publicize": ["قول"],
   "grateful|gratitude|thank|thankful": ["شكر"],
   "bird|birds|fly|flying": ["طير"],
-  "fire|blaze|flame": ["سعر"],
-  "water|spring|flowing": ["موه", "عين", "غور"]
+  "fire|blaze|flame|hell|hellfire|jahannam|jahanam|gehenna|inferno": ["سعر"],
+  "water|spring|flowing": ["موه", "عين", "غور"],
+  "_ayahs": {
+    "hell|hellfire|jahannam|jahanam|gehenna|inferno": [6, 7, 8]
+  }
 }

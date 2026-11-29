@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { answerSource } from "../answerSource.js";
+import { answerView, countLabel, versesLabel } from "../answerView.js";
 
 // The RAG assistant: a floating button (bottom right) that opens a chat panel on any view.
 // Talks to POST /api/ask (the same pipeline that was evaluated:
@@ -127,9 +128,46 @@ export default function ChatWidget({ onJumpToAyah }) {
 
 function Answer({ res, busy, onRetry, onJump }) {
   const source = answerSource(res);
+  const view = answerView(res);
   return (
     <div className={"answer" + (res.refused ? " refused" : "")}>
-      <p dir="auto">{res.answer}</p>
+      <p className="ask-headline" dir="auto">{view.headline}</p>
+      {view.sections.map((sec) => (
+        <div className="ev" key={sec.title}>
+          <h3>
+            Evidence · <span className="arabic-inline" lang="ar" dir="ltr">{sec.title}</span>
+            {view.sections.length > 1 && <span className="ev-sum"> {sec.summary}</span>}
+          </h3>
+          {sec.forms.map((f) => (
+            <details className="ev-form" key={f.arabic + f.meaning} open={f.ayahs.length <= 3}>
+              <summary>
+                <span className="arabic-inline" lang="ar" dir="rtl">{f.arabic}</span>
+                {f.meaning && <span> {f.meaning}</span>}
+                <span className="ev-sum"> · {countLabel(f.count)} · {versesLabel(f.ayahs.length)}</span>
+              </summary>
+              <ul>
+                {f.ayahs.map((a) => (
+                  <li key={a.ayah}>
+                    <button type="button" className="link" onClick={() => onJump(a.ayah)}>[67:{a.ayah}]</button> {a.translation}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </div>
+      ))}
+      {view.verses.length > 0 && (
+        <div className="ev">
+          <h3>{view.sections.length > 0 ? "Also relevant" : view.verses.length === 1 ? "Verse" : "Verses"}</h3>
+          <ul>
+            {view.verses.map((a) => (
+              <li key={a.ayah}>
+                <button type="button" className="link" onClick={() => onJump(a.ayah)}>[67:{a.ayah}]</button> {a.translation}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {res.citations?.length > 0 && (
         <p className="cites">
           Cited:{" "}
@@ -140,6 +178,7 @@ function Answer({ res, busy, onRetry, onJump }) {
           ))}
         </p>
       )}
+      {view.note && <p className="ev-note">{view.note}</p>}
       {source.text && (
         <p className={"lesson-source ask-source " + source.kind} data-source={source.kind}>
           {source.text}

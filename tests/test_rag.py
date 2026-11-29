@@ -77,10 +77,10 @@ class TestSemantic(unittest.TestCase):
         self.assertIn(top, (15, 21))
 
     def test_semantic_fallback_answers_and_cites_evidence(self):
-        r = answer("What happens to the people in hellfire?", retriever=None)
+        r = answer("When is the promise?", retriever=None)
         self.assertFalse(r["refused"])
         self.assertEqual(r["intent"], "semantic")
-        self.assertIn(6, r["citations"])
+        self.assertIn(25, r["citations"])
         self.assertTrue(all(0 <= a["score"] <= 1 for a in r["evidence"]))
 
     def test_very_weak_match_is_refused(self):

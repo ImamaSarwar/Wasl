@@ -9,9 +9,9 @@ Response: {answer, citations [ayah numbers], refused, verification_errors, inten
 """
 import re
 
-from . import generate, llm, retrieve, verify
+from . import generate, llm, present, retrieve, verify, words
 from .evidence import ayah_evidence, compare_evidence, root_evidence
-from .resolve import resolve
+from .resolve import concept_ayahs, resolve
 
 # The assistant covers vocabulary and wording only. Rulings, fatwas and personal religious
 # advice are declined (see "Responsible Use" in the proposal).
@@ -225,7 +225,31 @@ def _with_llm(res, question, use_llm, config=None, transport=None):
             "claims": data.get("claims") or [], "llm_stats": stats}
 
 
+def _word_answer(found):
+    """A word with no root (a pronoun or particle such as الذي, في, ما): answered from the database alone."""
+    ev = words.word_evidence(found["words"])
+    gl = ", ".join(f'"{g}"' for g in ev["glosses"][:3])
+    kind = (ev["kind"] or "word").lower()
+    n = ev["count"]
+    nums = ev["ayah_numbers"]
+    text = (f"The word {ev['arabic']}{f' ({gl})' if gl else ''} is a {kind} and has no root, so it is not in the "
+            f"root explorer. It occurs {_times(n)} in Surah Al-Mulk, in ayah{'s' if len(nums) != 1 else ''} "
+            f"{', '.join(map(str, nums))}.\n\n" + _ayah_lines(ev["ayahs"]))
+    return {"answer": text, "citations": nums, "refused": False, "verification_errors": [], "intent": "word",
+            "roots": [], "matched": [], "evidence": [ev]}
+
+
 def answer(question, retriever=None, threshold=None, use_llm=False, llm_config=None, llm_transport=None):
+    """The pipeline (see _answer) plus `view`: the same answer laid out for the screen (rag/present.py)."""
+    res = _answer(question, retriever, threshold, use_llm, llm_config, llm_transport)
+    try:
+        res["view"] = present.build_view(res)
+    except Exception:                     # layout must never break an answer; the screen falls back to `answer`
+        res["view"] = None
+    return res
+
+
+def _answer(question, retriever=None, threshold=None, use_llm=False, llm_config=None, llm_transport=None):
     q = (question or "").strip()
     if not q:
         return _refuse("Please type a question.", "empty")
@@ -237,6 +261,14 @@ def answer(question, retriever=None, threshold=None, use_llm=False, llm_config=N
         return _refuse(REFUSAL_TAFSIR, "out_of_scope")
 
     r = resolve(q)
+    if not r["direct"]:
+        # not a root or a listed lemma: maybe a word exactly as written in an ayah (Arabic or transliteration)
+        found = words.find(q)
+        if found and found["kind"] == "word":
+            return _word_answer(found)
+        if found:
+            via = "arabic" if re.search(r"[\u0600-\u06ff]", found["matched"]) else "lemma"
+            r["direct"] = [{"root": found["root"], "via": via, "matched": found["matched"]}]
     direct = [it["root"] for it in r["direct"]]
     concept = [it["root"] for it in r["concept"]]
 
@@ -262,11 +294,21 @@ def answer(question, retriever=None, threshold=None, use_llm=False, llm_config=N
         extra = compare_evidence(roots[0], roots[1])
     text = _write_answer(intent, evs, extra)
     citations = sorted({a["ayah"] for e in evs for a in e["ayahs"]})
+    curated = []
+    if intent == "concept":
+        # hand-picked ayahs for a topic word that has no root of its own (Hell): shown after the root evidence
+        have = set(citations)
+        curated = ayah_evidence([(n, 1.0) for n in concept_ayahs(q) if n not in have])
+        if curated:
+            text += "\n\nAlso relevant (these ayahs name the topic but share no root):\n" + _ayah_lines(curated)
+            citations = sorted(have | {a["ayah"] for a in curated})
     res = {"answer": text, "citations": citations, "refused": False, "verification_errors": [],
            "intent": intent, "roots": roots,
            "matched": [{"root": it["root"], "via": it["via"], "matched": it["matched"]}
                        for it in (r["direct"] + r["concept"]) if it["root"] in roots],
            "evidence": evs}
+    if curated:
+        res["curated"] = curated
     if intent == "concept" and use_llm:
         # A topic word ("disbelievers", "mercy") must not hide the rest of the question: also give the LLM
         # the ayahs closest in meaning, so it can answer from whichever evidence fits.
@@ -274,6 +316,7 @@ def answer(question, retriever=None, threshold=None, use_llm=False, llm_config=N
         have = {a["ayah"] for e in evs for a in e["ayahs"]}
         found = [(n, sc) for n, sc in ret.search(q, retrieve.TOP_K)
                  if sc >= retrieve.threshold_low(ret.name) and n not in have]
+        found += [(n, 1.0) for n in concept_ayahs(q) if n not in have and n not in {x for x, _ in found}]
         if found:
             res["extra"] = ayah_evidence(found)
     return _with_llm(res, q, use_llm, llm_config, llm_transport)

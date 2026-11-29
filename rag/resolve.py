@@ -260,7 +260,8 @@ def resolve(question):
     # being asked about. If a concept word is also present and the question is not about the word itself
     # (root / word / form / meaning / how often), do not let the name hijack the root route.
     if len(direct) == 1 and direct[0]["via"] == "lemma" and direct[0]["matched"].lower() == "allah" \
-            and not _WORD_FOCUS.search(question) and any(rx.search(question) for rx, _, _ in _CONCEPTS):
+            and not _WORD_FOCUS.search(question) \
+            and (any(rx.search(question) for rx, _, _ in _CONCEPTS) or not _LISTING.search(question)):
         direct = []
     direct_roots = {it["root"] for it in direct}
 
@@ -278,6 +279,24 @@ def resolve(question):
 # The question is about the word itself, not about its topic.
 _WORD_FOCUS = re.compile(r"\b(?:roots?|words?|lemmas?|forms?|spell(?:ed|ing)?|mean(?:s|ing)?|"
                          r"appear(?:s|ed)?|occur(?:s|red)?|times|how (?:many|often)|count|derive[sd]?)\b", re.I)
+
+# "Which verses mention Allah?" really is a question about the word; "How will Allah aid His people?" is not.
+_LISTING = re.compile(r"\b(?:mention(?:s|ed|ing)?|which (?:ayahs?|verses?)|where|list)\b", re.I)
+
+# Ayahs worth showing for a topic word although no root links them (Hell is the rootless proper noun جهنم).
+# concepts.json -> "_ayahs": {"word|word": [ayah, ...]}
+CONCEPT_AYAHS = [(re.compile(r"\b(?:" + keys + r")\b", re.I), ayahs)
+                 for keys, ayahs in _CONCEPTS_RAW.get("_ayahs", {}).items()]
+
+
+def concept_ayahs(question):
+    """Hand-picked ayah numbers for the topic words in the question (see CONCEPT_AYAHS)."""
+    out = []
+    for rx, ayahs in CONCEPT_AYAHS:
+        if rx.search(question):
+            out += [a for a in ayahs if a not in out]
+    return out
+
 
 # Plain English words that happen to equal a root's Latin spelling (extend if one shows up).
 _COMMON_WORDS = set()

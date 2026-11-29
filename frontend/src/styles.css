@@ -467,3 +467,15 @@ select, input { font: inherit; padding: 6px 8px; border: 1px solid var(--border)
   .chat-fab { right: 14px; bottom: 14px; }
 }
 .chat-panel .ask-form input:focus-visible { outline: 3px solid rgba(176,138,46,.45); outline-offset: 1px; border-color: var(--gold); }
+
+/* Assistant answers: headline, then the evidence split per word form, then the small print */
+.ask-headline { margin: 0 0 6px; }
+.ev { margin-top: 10px; }
+.ev h3 { margin: 12px 0 6px; }
+.ev-sum { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; }
+.ev-form { margin: 6px 0; padding: 6px 10px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+.ev-form summary { cursor: pointer; }
+.ev ul { margin: 6px 0 2px; padding-left: 0; list-style: none; }
+.ev li { margin: 4px 0; font-size: 14px; color: var(--muted); }
+.ev-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.ev h3 .arabic-inline { text-transform: none; letter-spacing: 0; font-size: 22px; }

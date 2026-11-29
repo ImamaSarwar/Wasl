@@ -1,0 +1,757 @@
+diff --git a/frontend/src/answerView.js b/frontend/src/answerView.js
+new file mode 100644
+index 0000000..0b5cb30
+--- /dev/null
++++ b/frontend/src/answerView.js
+@@ -0,0 +1,25 @@
++// What the Ask box draws for one answer. The backend sends `view` (rag/present.py): a short headline,
++// the evidence per word form, the ayahs, and a small-print note. If a reply has no `view` (a refusal, an
++// older server) the plain `answer` text is used, minus the repeated "Evidence:" block.
++export function countLabel(n) {
++  return n === 1 ? "once" : `${n} times`;
++}
++
++export function versesLabel(n) {
++  return n === 1 ? "1 verse" : `${n} verses`;
++}
++
++export function answerView(res) {
++  if (!res) return null;
++  const v = res.view;
++  if (v && v.headline) {
++    return {
++      headline: v.headline,
++      sections: v.sections || [],
++      verses: v.verses || [],
++      note: v.note || "",
++    };
++  }
++  const head = String(res.answer || "").split("\n\nEvidence:\n")[0].trim();
++  return { headline: head, sections: [], verses: [], note: "" };
++}
+diff --git a/frontend/src/answerView.test.js b/frontend/src/answerView.test.js
+new file mode 100644
+index 0000000..44524a4
+--- /dev/null
++++ b/frontend/src/answerView.test.js
+@@ -0,0 +1,32 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { answerView, countLabel, versesLabel } from "./answerView.js";
++
++test("no answer, no view", () => {
++  assert.equal(answerView(null), null);
++});
++
++test("uses the layout the backend sent", () => {
++  const v = answerView({ answer: "x", view: { headline: "H", sections: [{ title: "t" }], verses: [], note: "N" } });
++  assert.equal(v.headline, "H");
++  assert.equal(v.sections.length, 1);
++  assert.equal(v.note, "N");
++});
++
++test("a reply without a layout falls back to the answer text", () => {
++  const v = answerView({ answer: "I can only answer questions about Surah Al-Mulk." });
++  assert.equal(v.headline, "I can only answer questions about Surah Al-Mulk.");
++  assert.deepEqual(v.sections, []);
++});
++
++test("the repeated Evidence block is dropped from the fallback", () => {
++  const v = answerView({ answer: "Short answer.\n\nEvidence:\nThe root appears 4 times..." });
++  assert.equal(v.headline, "Short answer.");
++});
++
++test("counts read naturally", () => {
++  assert.equal(countLabel(1), "once");
++  assert.equal(countLabel(11), "11 times");
++  assert.equal(versesLabel(1), "1 verse");
++  assert.equal(versesLabel(10), "10 verses");
++});
+diff --git a/frontend/src/components/ChatWidget.jsx b/frontend/src/components/ChatWidget.jsx
+index 162e3fa..c02d191 100644
+--- a/frontend/src/components/ChatWidget.jsx
++++ b/frontend/src/components/ChatWidget.jsx
+@@ -1,6 +1,7 @@
+ import { useEffect, useRef, useState } from "react";
+ import { api } from "../api.js";
+ import { answerSource } from "../answerSource.js";
++import { answerView, countLabel, versesLabel } from "../answerView.js";
+ 
+ // The RAG assistant: a floating button (bottom right) that opens a chat panel on any view.
+ // Talks to POST /api/ask (the same pipeline that was evaluated:
+@@ -127,9 +128,46 @@ export default function ChatWidget({ onJumpToAyah }) {
+ 
+ function Answer({ res, busy, onRetry, onJump }) {
+   const source = answerSource(res);
++  const view = answerView(res);
+   return (
+     <div className={"answer" + (res.refused ? " refused" : "")}>
+-      <p dir="auto">{res.answer}</p>
++      <p className="ask-headline" dir="auto">{view.headline}</p>
++      {view.sections.map((sec) => (
++        <div className="ev" key={sec.title}>
++          <h3>
++            Evidence · <span className="arabic-inline" lang="ar" dir="ltr">{sec.title}</span>
++            {view.sections.length > 1 && <span className="ev-sum"> {sec.summary}</span>}
++          </h3>
++          {sec.forms.map((f) => (
++            <details className="ev-form" key={f.arabic + f.meaning} open={f.ayahs.length <= 3}>
++              <summary>
++                <span className="arabic-inline" lang="ar" dir="rtl">{f.arabic}</span>
++                {f.meaning && <span> {f.meaning}</span>}
++                <span className="ev-sum"> · {countLabel(f.count)} · {versesLabel(f.ayahs.length)}</span>
++              </summary>
++              <ul>
++                {f.ayahs.map((a) => (
++                  <li key={a.ayah}>
++                    <button type="button" className="link" onClick={() => onJump(a.ayah)}>[67:{a.ayah}]</button> {a.translation}
++                  </li>
++                ))}
++              </ul>
++            </details>
++          ))}
++        </div>
++      ))}
++      {view.verses.length > 0 && (
++        <div className="ev">
++          <h3>{view.sections.length > 0 ? "Also relevant" : view.verses.length === 1 ? "Verse" : "Verses"}</h3>
++          <ul>
++            {view.verses.map((a) => (
++              <li key={a.ayah}>
++                <button type="button" className="link" onClick={() => onJump(a.ayah)}>[67:{a.ayah}]</button> {a.translation}
++              </li>
++            ))}
++          </ul>
++        </div>
++      )}
+       {res.citations?.length > 0 && (
+         <p className="cites">
+           Cited:{" "}
+@@ -140,6 +178,7 @@ function Answer({ res, busy, onRetry, onJump }) {
+           ))}
+         </p>
+       )}
++      {view.note && <p className="ev-note">{view.note}</p>}
+       {source.text && (
+         <p className={"lesson-source ask-source " + source.kind} data-source={source.kind}>
+           {source.text}
+diff --git a/frontend/src/styles.css b/frontend/src/styles.css
+index 1db1604..7b87084 100644
+--- a/frontend/src/styles.css
++++ b/frontend/src/styles.css
+@@ -467,3 +467,15 @@ select, input { font: inherit; padding: 6px 8px; border: 1px solid var(--border)
+   .chat-fab { right: 14px; bottom: 14px; }
+ }
+ .chat-panel .ask-form input:focus-visible { outline: 3px solid rgba(176,138,46,.45); outline-offset: 1px; border-color: var(--gold); }
++
++/* Assistant answers: headline, then the evidence split per word form, then the small print */
++.ask-headline { margin: 0 0 6px; }
++.ev { margin-top: 10px; }
++.ev h3 { margin: 12px 0 6px; }
++.ev-sum { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; }
++.ev-form { margin: 6px 0; padding: 6px 10px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
++.ev-form summary { cursor: pointer; }
++.ev ul { margin: 6px 0 2px; padding-left: 0; list-style: none; }
++.ev li { margin: 4px 0; font-size: 14px; color: var(--muted); }
++.ev-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
++.ev h3 .arabic-inline { text-transform: none; letter-spacing: 0; font-size: 22px; }
+diff --git a/rag/concepts.json b/rag/concepts.json
+index 91ea88c..121b170 100644
+--- a/rag/concepts.json
++++ b/rag/concepts.json
+@@ -24,6 +24,9 @@
+   "speak|speaking|spoken|speech|conceal|publicize": ["قول"],
+   "grateful|gratitude|thank|thankful": ["شكر"],
+   "bird|birds|fly|flying": ["طير"],
+-  "fire|blaze|flame": ["سعر"],
+-  "water|spring|flowing": ["موه", "عين", "غور"]
++  "fire|blaze|flame|hell|hellfire|jahannam|jahanam|gehenna|inferno": ["سعر"],
++  "water|spring|flowing": ["موه", "عين", "غور"],
++  "_ayahs": {
++    "hell|hellfire|jahannam|jahanam|gehenna|inferno": [6, 7, 8]
++  }
+ }
+diff --git a/rag/pipeline.py b/rag/pipeline.py
+index c61469a..b37c475 100644
+--- a/rag/pipeline.py
++++ b/rag/pipeline.py
+@@ -9,9 +9,9 @@ Response: {answer, citations [ayah numbers], refused, verification_errors, inten
+ """
+ import re
+ 
+-from . import generate, llm, retrieve, verify
++from . import generate, llm, present, retrieve, verify, words
+ from .evidence import ayah_evidence, compare_evidence, root_evidence
+-from .resolve import resolve
++from .resolve import concept_ayahs, resolve
+ 
+ # The assistant covers vocabulary and wording only. Rulings, fatwas and personal religious
+ # advice are declined (see "Responsible Use" in the proposal).
+@@ -225,7 +225,31 @@ def _with_llm(res, question, use_llm, config=None, transport=None):
+             "claims": data.get("claims") or [], "llm_stats": stats}
+ 
+ 
++def _word_answer(found):
++    """A word with no root (a pronoun or particle such as الذي, في, ما): answered from the database alone."""
++    ev = words.word_evidence(found["words"])
++    gl = ", ".join(f'"{g}"' for g in ev["glosses"][:3])
++    kind = (ev["kind"] or "word").lower()
++    n = ev["count"]
++    nums = ev["ayah_numbers"]
++    text = (f"The word {ev['arabic']}{f' ({gl})' if gl else ''} is a {kind} and has no root, so it is not in the "
++            f"root explorer. It occurs {_times(n)} in Surah Al-Mulk, in ayah{'s' if len(nums) != 1 else ''} "
++            f"{', '.join(map(str, nums))}.\n\n" + _ayah_lines(ev["ayahs"]))
++    return {"answer": text, "citations": nums, "refused": False, "verification_errors": [], "intent": "word",
++            "roots": [], "matched": [], "evidence": [ev]}
++
++
+ def answer(question, retriever=None, threshold=None, use_llm=False, llm_config=None, llm_transport=None):
++    """The pipeline (see _answer) plus `view`: the same answer laid out for the screen (rag/present.py)."""
++    res = _answer(question, retriever, threshold, use_llm, llm_config, llm_transport)
++    try:
++        res["view"] = present.build_view(res)
++    except Exception:                     # layout must never break an answer; the screen falls back to `answer`
++        res["view"] = None
++    return res
++
++
++def _answer(question, retriever=None, threshold=None, use_llm=False, llm_config=None, llm_transport=None):
+     q = (question or "").strip()
+     if not q:
+         return _refuse("Please type a question.", "empty")
+@@ -237,6 +261,14 @@ def answer(question, retriever=None, threshold=None, use_llm=False, llm_config=N
+         return _refuse(REFUSAL_TAFSIR, "out_of_scope")
+ 
+     r = resolve(q)
++    if not r["direct"]:
++        # not a root or a listed lemma: maybe a word exactly as written in an ayah (Arabic or transliteration)
++        found = words.find(q)
++        if found and found["kind"] == "word":
++            return _word_answer(found)
++        if found:
++            via = "arabic" if re.search(r"[\u0600-\u06ff]", found["matched"]) else "lemma"
++            r["direct"] = [{"root": found["root"], "via": via, "matched": found["matched"]}]
+     direct = [it["root"] for it in r["direct"]]
+     concept = [it["root"] for it in r["concept"]]
+ 
+@@ -262,11 +294,21 @@ def answer(question, retriever=None, threshold=None, use_llm=False, llm_config=N
+         extra = compare_evidence(roots[0], roots[1])
+     text = _write_answer(intent, evs, extra)
+     citations = sorted({a["ayah"] for e in evs for a in e["ayahs"]})
++    curated = []
++    if intent == "concept":
++        # hand-picked ayahs for a topic word that has no root of its own (Hell): shown after the root evidence
++        have = set(citations)
++        curated = ayah_evidence([(n, 1.0) for n in concept_ayahs(q) if n not in have])
++        if curated:
++            text += "\n\nAlso relevant (these ayahs name the topic but share no root):\n" + _ayah_lines(curated)
++            citations = sorted(have | {a["ayah"] for a in curated})
+     res = {"answer": text, "citations": citations, "refused": False, "verification_errors": [],
+            "intent": intent, "roots": roots,
+            "matched": [{"root": it["root"], "via": it["via"], "matched": it["matched"]}
+                        for it in (r["direct"] + r["concept"]) if it["root"] in roots],
+            "evidence": evs}
++    if curated:
++        res["curated"] = curated
+     if intent == "concept" and use_llm:
+         # A topic word ("disbelievers", "mercy") must not hide the rest of the question: also give the LLM
+         # the ayahs closest in meaning, so it can answer from whichever evidence fits.
+@@ -274,6 +316,7 @@ def answer(question, retriever=None, threshold=None, use_llm=False, llm_config=N
+         have = {a["ayah"] for e in evs for a in e["ayahs"]}
+         found = [(n, sc) for n, sc in ret.search(q, retrieve.TOP_K)
+                  if sc >= retrieve.threshold_low(ret.name) and n not in have]
++        found += [(n, 1.0) for n in concept_ayahs(q) if n not in have and n not in {x for x, _ in found}]
+         if found:
+             res["extra"] = ayah_evidence(found)
+     return _with_llm(res, q, use_llm, llm_config, llm_transport)
+diff --git a/rag/present.py b/rag/present.py
+new file mode 100644
+index 0000000..61aa074
+--- /dev/null
++++ b/rag/present.py
+@@ -0,0 +1,91 @@
++"""
++How an answer is laid out on screen. Pure formatting: it only rearranges facts that are already in the
++evidence (counts, forms, ayah text come from the database) and never adds a claim.
++
++build_view(res) -> None for refusals, otherwise
++    {
++      "headline": one short paragraph (the AI's wording, or a database sentence),
++      "sections": [ {"title": "خلق (khlq)", "summary": "4 times in 2 word forms",
++                     "forms": [ {"arabic": "خَلَقَ", "meaning": '"created"', "count": 3,
++                                 "ayahs": [{"ayah": 2, "translation": "..."}, ...]} ] } ],
++      "verses": [ {"ayah": 7, "translation": "..."} ],      # meaning search / rootless word: the ayahs
++      "note": "(Meanings are the word-by-word glosses ...)"  # small print, shown last
++    }
++The plain-text `answer` field is left alone: the evaluation scripts and tests read it.
++"""
++import re
++
++from .resolve import ALIASES
++
++EVIDENCE_MARK = "\n\nEvidence:\n"
++MEANING_NOTE = ("Meanings are the word-by-word glosses from the dataset: they show how each form is "
++                "rendered in this surah, not a dictionary definition.")
++
++
++def times(n):
++    return "once" if n == 1 else f"{n} times"
++
++
++def _label(root):
++    lat = ALIASES.get(root, {}).get("latin")
++    return f"{root} ({lat})" if lat else root
++
++
++def tidy(text):
++    """Fix the 'N occurrence(s)' wording small models like to write. Only spelling, never a fact."""
++    def fix(m):
++        n = int(m.group(1))
++        return f"{n} {m.group(2)}" + ("" if n == 1 else "s")
++    return re.sub(r"\b(\d+) (occurrence|time|form|ayah|verse)\(s\)", fix, text)
++
++
++def _section(ev):
++    by = {a["ayah"]: a["translation"] for a in ev["ayahs"]}
++    forms = []
++    for f in ev["forms"]:
++        words = [w for w in dict.fromkeys(f.get("words") or [])]
++        forms.append({"arabic": f["lemma"], "meaning": ", ".join(f'"{g}"' for g in (f.get("glosses") or [])[:3]),
++                      "count": f["count"], "words": words[:4],
++                      "ayahs": [{"ayah": n, "translation": by.get(n, "")} for n in f["ayahs"]]})
++    k = len(ev["forms"])
++    return {"title": _label(ev["root"]), "summary": f"{times(ev['total'])} in {k} word form{'s' if k != 1 else ''}",
++            "forms": forms}
++
++
++def _root_headline(ev):
++    k = len(ev["forms"])
++    return (f"The root {_label(ev['root'])} occurs {times(ev['total'])} in Surah Al-Mulk, "
++            f"in {k} word form{'s' if k != 1 else ''}.")
++
++
++def build_view(res):
++    if not res or res.get("refused") or not res.get("answer"):
++        return None
++    intent, evs = res.get("intent"), res.get("evidence") or []
++    llm = res.get("generated_by") == "llm"
++    head = res["answer"].split(EVIDENCE_MARK, 1)[0].strip() if llm else ""
++    view = {"headline": "", "sections": [], "verses": [], "note": None}
++
++    if intent in ("single_root", "meaning", "concept", "compare") and evs and "forms" in evs[0]:
++        view["sections"] = [_section(e) for e in evs]
++        if not head:
++            head = " ".join(_root_headline(e) for e in evs)
++            if intent == "compare":
++                shared = (res.get("extra") or {}).get("shared_ayahs", [])
++                head += (f" They appear together in ayah{'s' if len(shared) != 1 else ''} "
++                         f"{', '.join(map(str, shared))}." if shared else " They never appear in the same ayah.")
++        view["verses"] = [{"ayah": a["ayah"], "translation": a["translation"]} for a in res.get("curated") or []]
++        if intent == "meaning":
++            view["note"] = MEANING_NOTE
++    elif intent == "word":
++        ev = evs[0]
++        view["verses"] = [{"ayah": a["ayah"], "translation": a["translation"]} for a in ev["ayahs"]]
++        view["note"] = MEANING_NOTE
++        head = head or res["answer"].split("\n\n", 1)[0]
++    else:                                    # meaning search: the ayahs that were found
++        cited = set(res.get("citations") or [])
++        shown = [a for a in evs if "ayah" in a and (not llm or not cited or a["ayah"] in cited)]
++        view["verses"] = [{"ayah": a["ayah"], "translation": a["translation"]} for a in shown]
++        head = head or res["answer"].split("\n\n", 1)[0]
++    view["headline"] = tidy(head)
++    return view
+diff --git a/rag/resolve.py b/rag/resolve.py
+index b9a18cc..8d2fd1d 100644
+--- a/rag/resolve.py
++++ b/rag/resolve.py
+@@ -260,7 +260,8 @@ def resolve(question):
+     # being asked about. If a concept word is also present and the question is not about the word itself
+     # (root / word / form / meaning / how often), do not let the name hijack the root route.
+     if len(direct) == 1 and direct[0]["via"] == "lemma" and direct[0]["matched"].lower() == "allah" \
+-            and not _WORD_FOCUS.search(question) and any(rx.search(question) for rx, _, _ in _CONCEPTS):
++            and not _WORD_FOCUS.search(question) \
++            and (any(rx.search(question) for rx, _, _ in _CONCEPTS) or not _LISTING.search(question)):
+         direct = []
+     direct_roots = {it["root"] for it in direct}
+ 
+@@ -279,5 +280,23 @@ def resolve(question):
+ _WORD_FOCUS = re.compile(r"\b(?:roots?|words?|lemmas?|forms?|spell(?:ed|ing)?|mean(?:s|ing)?|"
+                          r"appear(?:s|ed)?|occur(?:s|red)?|times|how (?:many|often)|count|derive[sd]?)\b", re.I)
+ 
++# "Which verses mention Allah?" really is a question about the word; "How will Allah aid His people?" is not.
++_LISTING = re.compile(r"\b(?:mention(?:s|ed|ing)?|which (?:ayahs?|verses?)|where|list)\b", re.I)
++
++# Ayahs worth showing for a topic word although no root links them (Hell is the rootless proper noun جهنم).
++# concepts.json -> "_ayahs": {"word|word": [ayah, ...]}
++CONCEPT_AYAHS = [(re.compile(r"\b(?:" + keys + r")\b", re.I), ayahs)
++                 for keys, ayahs in _CONCEPTS_RAW.get("_ayahs", {}).items()]
++
++
++def concept_ayahs(question):
++    """Hand-picked ayah numbers for the topic words in the question (see CONCEPT_AYAHS)."""
++    out = []
++    for rx, ayahs in CONCEPT_AYAHS:
++        if rx.search(question):
++            out += [a for a in ayahs if a not in out]
++    return out
++
++
+ # Plain English words that happen to equal a root's Latin spelling (extend if one shows up).
+ _COMMON_WORDS = set()
+diff --git a/rag/words.py b/rag/words.py
+new file mode 100644
+index 0000000..211381f
+--- /dev/null
++++ b/rag/words.py
+@@ -0,0 +1,141 @@
++"""
++Look a word up exactly as it is written in an ayah (Arabic, or the transliteration printed under the ayah).
++
++rag/resolve.py only knows the lemmas listed in aliases.json. People type the words they see on screen:
++أَنشَأَكُم, بِمَاء, "Allazee", "sab'a", "Qul". This module builds its own index from the database:
++
++  * every word of the surah in Arabic (diacritics and a leading و/ف/ب/ل/ال removed);
++  * every word's Latin spelling, taken from the ayah transliteration. The transliteration has exactly
++    one token per Arabic word in all 30 ayahs, so token i belongs to word i (an ayah where the counts
++    differ is skipped, never guessed).
++
++find(question) returns None, or one of:
++    {"kind": "root", "root": "نشا", "matched": "أنشأكم", "via": "word"}
++    {"kind": "word", "words": [<word rows>], "matched": "الذي"}     # a word with no root (pronouns, particles)
++
++Rules that keep it from hijacking ordinary questions:
++  * a Latin word is only looked up when the question is about a word (mean / appear / how many times /
++    word / form ...) or the word is in quotes, and never when it is a plain English word;
++  * a spelling that points at two different roots is dropped, not guessed.
++"""
++import re
++import unicodedata
++from functools import lru_cache
++
++from backend import queries
++
++from .resolve import _ARABIC_TOKEN, _QUOTES, _SURAH_NAME, _WORD, _WORD_FOCUS, _norm_latin, _norm_lemma, strip_arabic
++
++_PREFIX = re.compile(r"^(?:[وفبلك])?(?:ال)?")
++
++# Plain English words that must never be read as a transliterated word. "man" is here because it is far more
++# likely to be the English word than مَن ("who"); type it in Arabic script to ask about that one.
++_ENGLISH = set("""
++a an and are as at be but by can could did do does for from had has have how i if in into is it its me
++my no not of on or our she so than that the their them then there these they this those to was we were
++what when where which who why will with would you your he him his her us am been being also just
++many much times time often word words form forms mean means meaning meanings appear appears appeared
++occur occurs occurred count surah sura ayah ayat verse verses root roots say said quran man
++""".split())
++
++
++def _latin_keys(token):
++    """Comparison keys for one transliteration token: wa-huwa -> wahuwa, Allazee -> allazi."""
++    base = _norm_latin(token)
++    plain = re.sub(r"['`^]", "", base)
++    return {plain, _norm_lemma(token)} - {""}
++
++
++@lru_cache(maxsize=1)
++def _index():
++    ayahs = {a["ayah"]: a for a in queries.get_ayahs()}
++    rows = queries._rows("SELECT word_id, ayah, pos, arabic, root, lemma, pos_tag, grammar, gloss "
++                         "FROM words ORDER BY ayah, pos")
++    by_ayah = {}
++    for r in rows:
++        by_ayah.setdefault(r["ayah"], []).append(r)
++    ar, lat = {}, {}
++    for ayah, ws in by_ayah.items():
++        toks = (ayahs[ayah].get("transliteration") or "").split()
++        aligned = len(toks) == len(ws)
++        for i, w in enumerate(ws):
++            a = strip_arabic("".join(c for c in w["arabic"] if unicodedata.category(c)[0] in "LM"))
++            ar.setdefault(a, []).append(w)
++            if aligned:
++                for k in _latin_keys(toks[i]):
++                    if len(k) >= 3:
++                        lat.setdefault(k, []).append(w)
++    return ar, lat
++
++
++def _verdict(hits, matched):
++    """One answer from the words a spelling points at, or None if it is ambiguous."""
++    if not hits:
++        return None
++    roots = {h["root"] for h in hits if h["root"]}
++    if len(roots) == 1 and all(h["root"] for h in hits):
++        return {"kind": "root", "root": next(iter(roots)), "matched": matched, "via": "word"}
++    if not roots:
++        # one Arabic spelling (e.g. الذي) - a word with no root. Keep it only if every hit is the same word.
++        if len({strip_arabic(h["arabic"]) for h in hits}) == 1:
++            return {"kind": "word", "words": sorted(hits, key=lambda h: (h["ayah"], h["pos"])), "matched": matched}
++    return None
++
++
++def _arabic(question):
++    ar, _ = _index()
++    for m in _ARABIC_TOKEN.finditer(question):
++        tok = strip_arabic("".join(c for c in m.group() if unicodedata.category(c)[0] in "LM"))
++        bare = _PREFIX.sub("", tok)
++        for cand in (tok, bare, tok[:-1] if len(tok) >= 4 and tok.endswith("ا") else "",
++                     bare[:-1] if len(bare) >= 4 and bare.endswith("ا") else ""):
++            hit = _verdict(ar.get(cand), m.group()) if cand else None
++            if hit:
++                return hit
++    return None
++
++
++def _latin(question):
++    _, lat = _index()
++    about_a_word = bool(_WORD_FOCUS.search(question))
++    for m in _WORD.finditer(question):
++        w = m.group()
++        quoted = (m.start() > 0 and question[m.start() - 1] in _QUOTES) or \
++                 (m.end() < len(question) and question[m.end()] in _QUOTES)
++        if not (about_a_word or quoted):
++            continue
++        plain = re.sub(r"['`^]", "", _norm_latin(w))
++        if len(plain) < 3 or plain in _ENGLISH or w.lower() in _ENGLISH:
++            continue
++        for key in (plain, _norm_lemma(w)):
++            hit = _verdict(lat.get(key), w)
++            if hit:
++                return hit
++        if len(plain) >= 5:                      # typed the start of a longer word: bimaaa -> bimaaa'im
++            near = [x for k, ws in lat.items() if k.startswith(plain) for x in ws]
++            hit = _verdict(near, w)
++            if hit:
++                return hit
++    return None
++
++
++def find(question):
++    """See the module docstring. The surah's own name ('Al-Mulk') is ignored, as in resolve()."""
++    q = _SURAH_NAME.sub(lambda m: " " * len(m.group()), question)
++    return _arabic(q) or _latin(q)
++
++
++def word_evidence(words):
++    """Facts about a rootless word, in the same shape the rest of the pipeline uses for ayahs."""
++    by = {a["ayah"]: a for a in queries.get_ayahs()}
++    first = words[0]
++    glosses = []
++    for w in words:
++        g = (w["gloss"] or "").strip()
++        if g and g.lower() not in [x.lower() for x in glosses]:
++            glosses.append(g)
++    ayahs = sorted({w["ayah"] for w in words})
++    return {"arabic": first["arabic"], "glosses": glosses, "count": len(words), "ayah_numbers": ayahs,
++            "kind": queries.describe(first["pos_tag"], first["grammar"]).get("kind", ""),
++            "ayahs": [{"id": f"67:{n}", "ayah": n, "arabic": by[n]["arabic"], "translation": by[n]["translation"]}
++                      for n in ayahs]}
+diff --git a/tests/test_concepts_hell.py b/tests/test_concepts_hell.py
+new file mode 100644
+index 0000000..5946f85
+--- /dev/null
++++ b/tests/test_concepts_hell.py
+@@ -0,0 +1,43 @@
++"""Hell is a rootless proper noun (جهنم): a hand-made topic map must still lead to its ayahs."""
++import sys
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
++
++from rag import pipeline, resolve, retrieve  # noqa: E402
++
++
++def test_hell_words_are_a_topic_with_curated_ayahs():
++    for q in ("does this surah make a mention of hell", "What happens in hellfire?", "tell me about Jahannam"):
++        r = resolve.resolve(q)
++        assert [i["root"] for i in r["concept"]] == ["سعر"], q
++        assert resolve.concept_ayahs(q) == [6, 7, 8], q
++    assert resolve.concept_ayahs("what does the surah say about mercy") == []
++
++
++def test_the_llm_is_shown_the_curated_ayahs_as_extra_evidence(monkeypatch):
++    seen = {}
++    monkeypatch.setattr(pipeline, "_with_llm", lambda res, *a, **k: seen.update(res=res) or res)
++    pipeline.answer("does this surah make a mention of hell", retriever=retrieve.TfidfRetriever(), use_llm=True)
++    res = seen["res"]
++    assert res["intent"] == "concept"
++    assert {a["ayah"] for a in res["extra"]} >= {6, 7, 8}          # 6 is the only ayah with the word Hell
++    assert {a["ayah"] for e in res["evidence"] for a in e["ayahs"]} == {5, 10, 11}   # the Blaze
++
++
++def test_allah_as_the_subject_is_not_a_root_question():
++    for q in ("How will Allah aid His people", "Why did Allah create death and life"):
++        assert resolve.resolve(q)["direct"] == [] or "create" in q, q
++    assert resolve.resolve("How will Allah aid His people")["direct"] == []
++
++
++def test_allah_as_the_word_still_is():
++    for q in ("Which verses mention Allah?", "How many times is Allah mentioned", "what does Allah mean"):
++        assert [i["matched"] for i in resolve.resolve(q)["direct"]] == ["Allah"], q
++
++
++def test_database_only_hell_answer_includes_the_curated_ayahs():
++    res = pipeline.answer("does this surah make a mention of hell")
++    assert res["intent"] == "concept" and res["citations"] == [5, 6, 7, 8, 10, 11]
++    assert "[67:6]" in res["answer"] and "Also relevant" in res["answer"]
++    assert [v["ayah"] for v in res["view"]["verses"]] == [6, 7, 8]
+diff --git a/tests/test_llm.py b/tests/test_llm.py
+index fd5d7bd..ba82a79 100644
+--- a/tests/test_llm.py
++++ b/tests/test_llm.py
+@@ -285,10 +285,11 @@ class TestPipelineWithFakeLLM(CacheIsolated):
+             self.assertEqual(t.calls, [], q)
+ 
+     def test_semantic_questions_use_the_llm_too(self):
+-        good = {"refuse": False, "answer": "Ayah [67:6] describes the punishment of Hell.", "claims": [{"ayah": 6}]}
+-        r, t = self.ask(gemini_reply(good), q="What happens to the people in hellfire?")
++        good = {"refuse": False, "answer": "Ayah [67:25] has them asking when the promise will come.",
++                "claims": [{"ayah": 25}]}
++        r, t = self.ask(gemini_reply(good), q="When is the promise?")
+         self.assertEqual((r["intent"], r["generated_by"]), ("semantic", "llm"))
+-        self.assertEqual(r["citations"], [6])
++        self.assertEqual(r["citations"], [25])
+ 
+     def test_compare_questions(self):
+         good = {"refuse": False,
+diff --git a/tests/test_present.py b/tests/test_present.py
+new file mode 100644
+index 0000000..e77902f
+--- /dev/null
++++ b/tests/test_present.py
+@@ -0,0 +1,57 @@
++"""The on-screen layout: a short headline, evidence per word form, the gloss note last."""
++import sys
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
++
++from rag import pipeline, present  # noqa: E402
++
++
++def test_database_answer_has_one_section_per_root_and_a_form_per_word_form():
++    view = pipeline.answer("How many times does the root q-w-l appear in this Surah")["view"]
++    assert view["headline"].startswith("The root قول") and "12 times" in view["headline"]
++    (sec,) = view["sections"]
++    assert sec["summary"] == "12 times in 2 word forms"
++    forms = {f["arabic"]: f for f in sec["forms"]}
++    assert sum(f["count"] for f in forms.values()) == 12
++    big = max(sec["forms"], key=lambda f: f["count"])
++    assert big["count"] == 11 and len(big["ayahs"]) == 10    # two of the 11 are both in ayah 9
++    assert all(a["translation"] for a in big["ayahs"])
++    assert view["note"] is None                              # the gloss note belongs to "meaning" answers
++
++
++def test_meaning_answer_carries_the_note_for_the_bottom():
++    view = pipeline.answer("what does sab'a mean")["view"]
++    assert "word-by-word glosses" in view["note"]
++
++
++def test_headline_does_not_repeat_the_evidence_block():
++    res = pipeline.answer("how many times does the root خلق appear")
++    assert "Evidence:" not in res["view"]["headline"]
++    assert "[67:" not in res["view"]["headline"]
++
++
++def test_refusals_have_no_view():
++    assert pipeline.answer("Is it haram to disbelieve?")["view"] is None
++
++
++def test_tidy_fixes_occurrence_s():
++    assert present.tidy("The root appears 12 occurrence(s).") == "The root appears 12 occurrences."
++    assert present.tidy("It has 1 occurrence(s).") == "It has 1 occurrence."
++
++
++def test_llm_answer_shows_only_its_cited_verses_for_a_meaning_search():
++    res = {"intent": "semantic", "refused": False, "generated_by": "llm", "citations": [7],
++           "answer": "The surah describes a dreadful inhaling [67:7].\n\nEvidence:\nNo root was named...",
++           "evidence": [{"ayah": 6, "translation": "six"}, {"ayah": 7, "translation": "seven"}]}
++    view = present.build_view(res)
++    assert view["headline"] == "The surah describes a dreadful inhaling [67:7]."
++    assert [v["ayah"] for v in view["verses"]] == [7]
++
++
++def test_llm_headline_replaces_the_database_sentence_for_root_answers():
++    res = pipeline.answer("how many times does the root خلق appear")
++    res = {**res, "generated_by": "llm", "answer": "It occurs 4 occurrence(s).\n\nEvidence:\n" + res["answer"]}
++    view = present.build_view(res)
++    assert view["headline"] == "It occurs 4 occurrences."
++    assert view["sections"]                                  # the database evidence is still shown
+diff --git a/tests/test_rag.py b/tests/test_rag.py
+index 36148f8..c5cead9 100644
+--- a/tests/test_rag.py
++++ b/tests/test_rag.py
+@@ -77,10 +77,10 @@ class TestSemantic(unittest.TestCase):
+         self.assertIn(top, (15, 21))
+ 
+     def test_semantic_fallback_answers_and_cites_evidence(self):
+-        r = answer("What happens to the people in hellfire?", retriever=None)
++        r = answer("When is the promise?", retriever=None)
+         self.assertFalse(r["refused"])
+         self.assertEqual(r["intent"], "semantic")
+-        self.assertIn(6, r["citations"])
++        self.assertIn(25, r["citations"])
+         self.assertTrue(all(0 <= a["score"] <= 1 for a in r["evidence"]))
+ 
+     def test_very_weak_match_is_refused(self):
+diff --git a/tests/test_words.py b/tests/test_words.py
+new file mode 100644
+index 0000000..9597617
+--- /dev/null
++++ b/tests/test_words.py
+@@ -0,0 +1,55 @@
++"""Words exactly as written in an ayah (Arabic or the printed transliteration) must resolve."""
++import sys
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
++
++from rag import pipeline, words  # noqa: E402
++
++
++def _root(q):
++    r = words.find(q)
++    return r and r["kind"] == "root" and r["root"]
++
++
++def test_transliterated_words_resolve_to_their_root():
++    assert _root("what does sab'a mean") == "سبع"
++    assert _root("what does bimaaa mean") == "موه"          # the start of bimaaa'im
++    assert _root("what does ansha-a mean") == "نشأ"         # the start of ansha-akum
++    assert _root("how many times Qul appear in this Surah") == "قول"
++
++
++def test_arabic_word_with_suffix_resolves():
++    assert _root("what does أنشأكم mean") == "نشأ"
++    assert _root("what does بِمَاءٍ mean") == "موه"
++
++
++def test_rootless_word_is_a_word_answer():
++    for q in ("What does Allazee mean", "what does الذي mean", 'what does "fee" mean'):
++        r = words.find(q)
++        assert r and r["kind"] == "word", q
++
++
++def test_pipeline_answers_a_rootless_word_from_the_database():
++    res = pipeline.answer("What does Allazee mean")
++    assert res["intent"] == "word" and not res["refused"]
++    assert "no root" in res["answer"] and res["citations"] == [2, 3]
++    assert res["view"]["verses"] and res["view"]["note"]
++
++
++def test_pipeline_routes_a_surface_word_to_the_root():
++    res = pipeline.answer("what does أنشأكم mean")
++    assert res["intent"] == "meaning" and res["roots"] == ["نشأ"]
++    assert res["matched"][0]["via"] == "arabic"
++
++
++def test_unknown_root_and_plain_english_are_not_matched():
++    assert words.find("how many times k-w-l appear in this Surah") is None
++    assert words.find("Which verses talk about mercy and seeing?") is None
++    assert words.find("what does man mean") is None        # English "man", not مَن
++    assert words.find("what does al-mulk mean") is None    # the surah's own name
++
++
++def test_a_latin_word_needs_a_word_question_or_quotes():
++    assert words.find("tell me about sab'a") is None
++    assert words.find('tell me about "sab\'a"') is not None

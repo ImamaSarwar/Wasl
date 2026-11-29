@@ -285,10 +285,11 @@ class TestPipelineWithFakeLLM(CacheIsolated):
             self.assertEqual(t.calls, [], q)
 
     def test_semantic_questions_use_the_llm_too(self):
-        good = {"refuse": False, "answer": "Ayah [67:6] describes the punishment of Hell.", "claims": [{"ayah": 6}]}
-        r, t = self.ask(gemini_reply(good), q="What happens to the people in hellfire?")
+        good = {"refuse": False, "answer": "Ayah [67:25] has them asking when the promise will come.",
+                "claims": [{"ayah": 25}]}
+        r, t = self.ask(gemini_reply(good), q="When is the promise?")
         self.assertEqual((r["intent"], r["generated_by"]), ("semantic", "llm"))
-        self.assertEqual(r["citations"], [6])
+        self.assertEqual(r["citations"], [25])
 
     def test_compare_questions(self):
         good = {"refuse": False,
