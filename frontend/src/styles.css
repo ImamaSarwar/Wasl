@@ -413,6 +413,7 @@ select, input { font: inherit; padding: 6px 8px; border: 1px solid var(--border)
 .quiz-tag { padding: 1px 8px; border: 1px solid var(--gold); border-radius: 999px; font-size: 10px; letter-spacing: .14em; color: var(--gold-deep); background: #fbf7ec; }
 
 /* ===== Badges (arched tiles like the quiz levels, medallions like the score ring) ===== */
+.badge-head-end { display: flex; align-items: center; gap: 16px; }
 .badge-count { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold-deep); }
 .badge-grid { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .badge { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 10px 14px; text-align: center; border: 1px dashed var(--gold-line); border-radius: 100px 100px 14px 14px; }

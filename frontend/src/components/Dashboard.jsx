@@ -26,6 +26,7 @@ export default function Dashboard({ active, ayahs, totalRoots, onPractise, onOpe
   // Also awards anything already reached by answers saved before badges existed.
   const badges = useMemo(() => (active ? awardBadges(getStorage(), totalRoots).badges : []), [active, totalRoots]);
   const [showRoots, setShowRoots] = useState(false);
+  const [showBadges, setShowBadges] = useState(false);
 
   if (!active) return null;
 
@@ -38,7 +39,7 @@ export default function Dashboard({ active, ayahs, totalRoots, onPractise, onOpe
           <p className="hint">Take a quiz and your learned roots and revision topics will appear on this page.</p>
           <button className="btn-royal" onClick={onPractise}>Take your first quiz</button>
         </section>
-        <Badges badges={badges} />
+        <Badges badges={badges} open={showBadges} onToggle={() => setShowBadges((v) => !v)} />
       </div>
     );
   }
@@ -67,7 +68,7 @@ export default function Dashboard({ active, ayahs, totalRoots, onPractise, onOpe
         </dl>
       </section>
 
-      <Badges badges={badges} />
+      <Badges badges={badges} open={showBadges} onToggle={() => setShowBadges((v) => !v)} />
 
       <section className="card quiz-card">
         <h3>Revise next</h3>

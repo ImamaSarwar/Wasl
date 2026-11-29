@@ -14,15 +14,21 @@ export function BadgeMedal({ badge }) {
   );
 }
 
-export default function Badges({ badges }) {
+export default function Badges({ badges, open, onToggle }) {
   const earned = badges.filter((b) => b.earned).length;
   return (
     <section className="card quiz-card">
       <div className="dash-head">
         <h3>Your badges</h3>
-        <span className="badge-count">{earned} of {badges.length} earned</span>
+        <div className="badge-head-end">
+          <span className="badge-count">{earned} of {badges.length} earned</span>
+          <button type="button" className="notes-link" aria-expanded={open} aria-controls="badge-grid"
+                  onClick={onToggle}>
+            {open ? "Hide" : "Show"}
+          </button>
+        </div>
       </div>
-      <ul className="badge-grid">
+      <ul className="badge-grid" id="badge-grid" hidden={!open}>
         {badges.map((b) => (
           <li key={b.id} className={"badge" + (b.earned ? " earned" : "")}>
             <BadgeMedal badge={b} />
