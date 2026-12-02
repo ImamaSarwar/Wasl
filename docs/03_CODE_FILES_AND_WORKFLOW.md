@@ -13,7 +13,11 @@
 | `rag/pipeline.py` | gates, three-zone `_semantic`, `TOP_K_LLM`, `_with_llm` stats, `_shown_ayahs`, concept `extra` |
 | `rag/retrieve.py` | `THRESHOLDS`, `THRESHOLDS_LOW`, `threshold_low`, `TOP_K`, `TOP_K_LLM` |
 | `rag/resolve.py` | `_LAT_EXACT`, approximate spelling, "Allah" guard, dashed Arabic, trailing-alif, `_COMMON_SPELLINGS` |
-| `rag/concepts.json`, `rag/english_block.txt` | concept map; English words blocked from fuzzy matching |
+| `rag/concepts.json`, `rag/english_block.txt` | concept map (incl. hell words and `"_ayahs"` curated ayahs); English words blocked from fuzzy matching |
+| `rag/words.py` | word lookup: every word as written in an ayah, Arabic or aligned transliteration; rootless words (new 2026-11-29) |
+| `rag/present.py` | `build_view`: headline, evidence per word form, verses, note; `tidy` (new 2026-11-29) |
+| `backend/main.py` | `_warm_up` loads the retriever at startup |
+| `frontend/src/answerSource.js` (+test), `frontend/src/answerView.js` (+test) | badge logic; layout normaliser. Rendered by Imama's `components/ChatWidget.jsx` |
 | `eval/run_eval.py` | retrieval/route eval (`--split`, `--with-generated`, `--llm`, `--sweep`) |
 | `eval/run_baselines.py` | five systems, summary with CIs, error analysis, `--fresh`, `retrieved` per question |
 | `eval/run_verifier.py`, `eval/faulty_drafts.jsonl`, `scripts/make_faulty_drafts.py` | verifier fault set |
@@ -24,13 +28,14 @@
 | `scripts/debug_question.py` | route, evidence prompt, raw reply, verifier verdict, final answer; takes question text OR an id (m25), defaults to minilm |
 | `scripts/compare_retrievers.py` | offline comparison of four ranking variants (hit@k, MRR, refusal safety) |
 | `scripts/make_rating_sheet.py`, `scripts/score_ratings.py` | hand-rating sheet and scorer (see `05`) |
-| `tests/` | `test_llm`, `test_baselines`, `test_gates`, `test_metrics`, `test_threezone`, `test_fuzzy`, `test_verifier_set`, `test_verifier_quotes`, `test_fresh_set`, `test_resolve_spellings`, `test_rating_sheet` (plus Imama's quiz/tutor tests) |
+| `tests/` | `test_llm`, `test_baselines`, `test_gates`, `test_metrics`, `test_threezone`, `test_fuzzy`, `test_verifier_set`, `test_verifier_quotes`, `test_fresh_set`, `test_resolve_spellings`, `test_rating_sheet`, `test_words`, `test_present`, `test_concepts_hell`, `test_backend_warmup` (plus Imama's quiz/tutor tests); frontend: `answerSource.test.js`, `answerView.test.js` and Imama's |
 
-253 tests pass in the assistant's sandbox with the DB built.
+276 backend tests (about 25 s in the sandbox, 3 min on the user's machine because MiniLM loads) and 51 frontend tests pass with the DB built.
 
 ## Patches, in the order they were applied
 Handoff-era (already in the zip): `wasl-llm`, `wasl-verify-fix`, `wasl-eval-baselines`, `wasl-llm-refusal-reasons`, `wasl-more-questions`, `wasl-gates-threshold`, `wasl-generated-sample`, `wasl-imama-questions`, `wasl-eval-metrics`, `wasl-approx-spelling`, `wasl-verifier-set`, `wasl-more-gates`, `wasl-skip-cached-delay`.
 This session (2026-11-27/28, all applied and committed by the user except the last two): `wasl-allah-subject`, `wasl-debug-ids`, `wasl-rag-fixes` (quote matching, `retrieved` labelling, compare_retrievers), `wasl-top5-for-llm`, `wasl-prompt-rule10`, `wasl-fresh-questions`, `wasl-gloss-match`, `wasl-resolver-spellings`, then `wasl-rating-sheet` and `wasl-docs-update` (the notes you are reading).
+2026-11-29 to 12-03 (all applied and committed): `wasl-ask-badge` (AI/database badge, startup warm-up), `wasl-assistant-update` (word lookup, per-form layout, hell topic, Allah-as-subject; built on merged `main` c6d338b, commit cf2baaa), `wasl-allah-search` (meaning search ignores Allah/God; f3c2015). Earlier drafts of the layout patch were replaced after Imama's `AI-Assistant` branch removed `AskBox.jsx`.
 Applying a patch twice fails harmlessly ("already exists"/"patch does not apply"); it is not an error in the code.
 
 ## Commands (verify flags with `--help`)
@@ -42,6 +47,8 @@ Applying a patch twice fails harmlessly ("already exists"/"patch does not apply"
 - Verifier fault set: `python eval/run_verifier.py [--misses]`
 - Rating sheet: `python scripts/make_rating_sheet.py [--live]`, then `python scripts/score_ratings.py`
 - Provider check: `python scripts/check_llm.py`
+- Run the app: `uvicorn backend.main:app --reload` from the repo root (a second terminal: `cd frontend; npm run dev`). Put `WASL_RETRIEVER=minilm` in `.env` to use MiniLM for meaning questions, restart after changing `.env`.
+- Frontend tests: `cd frontend; npm test` (51)
 
 ## Git workflow
 1. Assistant creates a patch; user runs `git apply --ignore-whitespace <patch>`.

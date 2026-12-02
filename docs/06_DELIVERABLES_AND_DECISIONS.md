@@ -34,6 +34,10 @@
 - `vite` missing: the user ran `npm install`.
 - `build_rows` in the rating script crashed on refusal-type questions: now skipped (test added).
 
+- **Tester feedback round (2026-11-29/12-03):** per-form layout; word lookup (`rag/words.py`); hell topic with curated ayahs [6,7,8] (hand-made, partly tuned on m03/m14/m33: say so in the paper); "Allah" guard widened; `_search_text` drops Allah/God from the retriever text; the AI/database badge; the assistant moved into Imama's floating chat panel.
+- **No prompt change in that round** on purpose, to keep the reply cache and the measured numbers valid. "how" answers and a shorter headline are left as optional prompt work.
+- Decision for the demo flow: rootless words are answered from the database (no AI), which is why their badge says "Database answer."
+
 ## Lessons from this project (process)
 - `scripts/debug_question.py` originally took question text only and defaulted to TF-IDF. An old note said "or by id", which was wrong; the assistant gave commands that searched for the literal text "m18". Now ids work and minilm is the default. Always check a script's arguments before giving a command.
 - A careless `git checkout -- .` in the assistant's scratch clone reverted its own work once; everything was rebuilt from the patch files. Never run destructive git commands on a working copy that holds uncommitted work.
@@ -41,6 +45,8 @@
 - Redirecting PowerShell output with `*>` fails on Arabic (cp1252) and writes UTF-16; use `PYTHONUTF8=1` and `Out-File -Encoding utf8`.
 
 - The user opened the rating sheet in Google Sheets and Excel: CSV must be saved as "CSV UTF-8" or the Arabic breaks. The scorer reads columns by header name, so do not rename or reorder them.
+- **Check `main` and the other branches before building a patch.** Imama's unmerged `AI-Assistant` branch deleted `AskBox.jsx` while a patch for it was in flight; the frontend part was redone on her branch, and the final patch was rebuilt on merged `main`, verified with `git apply --check` on a fresh clone and with the full test suites. A fresh clone has no `data/quran.db` (git-ignored): copy or build it before running pytest, or six tests error with "no such table".
+- A collapsed `<details>` box copies as empty bullets; this looked like a bug to the user. Forms with 3 verses or fewer start open.
 - Hand-rating found two things automatic checks missed (Arabic vowel marks; a loosely paraphrased ayah). Automatic metrics alone overstate answer quality.
 
 ## Things the assistant must not do

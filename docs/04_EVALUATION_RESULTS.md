@@ -52,6 +52,15 @@ Disagreements: #7 k03 (user: supported, AI: unsupported, "confess" listed under 
 **Strict reading:** if the rule "supported = n when the answer states something the evidence does not say or contradicts" is applied consistently, #7, #9 and #19 are unsupported: 3/30 = 0.10 [0.04–0.26]. Report the primary 1/30 with this sensitivity range (1–3 of 30), never the point value alone.
 Unsupported answers: #19 g055 (Arabic written `عِنَد`, extra fatha; the verifier compares Arabic without vowel marks) is the one both raters agree on. Helpfulness weak spots: compare answers list but do not contrast (4 of 5), incomplete lists (i09), lemma instead of surface forms (g013).
 
+## Manual testing round (2026-11-29, Imama's testers, about 57 screenshots)
+Not a measurement; qualitative feedback on the running app. Most answers were right. Findings and what happened:
+- Answer layout was one dense paragraph with the same facts repeated (headline, then an "Evidence:" block), a gloss note in the middle, a wall of ayahs, and "12 occurrence(s)": fixed (per-form evidence boxes, note last, `tidy`).
+- Words as written in an ayah (Arabic form, transliteration, e.g. Allazee, sab'a, bimaaa, Qul, أنشأكم) were not recognised: fixed with `rag/words.py` (no eval route changed on 287 questions).
+- "mention of hell" refused while "heaven" worked: Hell had no topic entry; fixed with the hell topic and curated ayahs 6-8. This changes the route of dev questions m03, m14, m33 (now concept); o04 and i16 are caught by the scope gates either way.
+- "How will Allah aid His people" refused while "...He..." worked: fixed (`_LISTING` guard, `_search_text`).
+- Not changed: "what does 'the promise' refer to" refused (literal-wording over-refusal); "how" questions answered with a purpose as if it were a manner; a "see" question the tester reported as unanswered (exact wording never received).
+**The 170-run and fresh-set numbers above predate this round and were not re-measured.** No prompt change was made, so the reply cache stays valid; re-running `hybrid_llm` on the 170 is the check (see `05`).
+
 ## Held-out round 1 (Imama's questions, before the final fixes; now consumed)
 51/62 pass; routing 28/35; root accuracy 15/19; refusals 24/27; false refusals 6/35 (17%); hit@3 12/14 through the pipeline.
 

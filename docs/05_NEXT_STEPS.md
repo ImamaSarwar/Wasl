@@ -2,6 +2,13 @@
 
 The RAG/LLM code is functionally complete. What remains is measurement, one honest test, and the final write-up. The user has said NOT to update the proposal, paper or slides yet.
 
+## 0. Re-measure after the 2026-11-29 changes (do first, about one run)
+The word lookup, hell topic, Allah guard and `_search_text` changed routing for a few dev questions (m03, m14, m33). Re-run the 170 comparison with MiniLM on and the same flags as before, then update `04`:
+```powershell
+python -m eval.run_baselines --retriever minilm --systems hybrid_llm --with-generated --generated-sample 40
+```
+Require refusals correct to stay 58/58; compare root P/R, meaning hit (39/45 before), false refusals (5% before). Cached replies are reused, so only the changed questions call Gemini. Also run `--fresh`, and record that m03/m14/m33 now benefit from the hand-picked hell ayahs.
+
 ## 1. Hand-rating: DONE (2026-11-29)
 30 answers rated by the user, second rater Claude; results and caveats in `04`. Remaining optional step: ask Imama to rate 10 rows blind (the user may have seen the AI's sheet first), and decide whether #7 and #9 count as unsupported (strict reading gives 3/30). To rerun or extend: `python scripts/make_rating_sheet.py [--live]`, then `python scripts/score_ratings.py rating_sheet.csv --agree other.csv`.
 
@@ -18,6 +25,10 @@ Ask Imama for about 20 NEW questions she has not shown anyone, written by a huma
 - Known over-refusals (m03, m18, f24) come from the model being literal; more prompt rules risk looser refusals. If tried, re-run the full 170 and require refusals correct to stay at 58/58.
 - Retrieval limits m17, m22, m33 are documented; fixes would be vocabulary hacks.
 - Check whether answers still say "forms" when they mean lemmas.
+- **"how" / "why" questions:** add a prompt rule (if the question asks how or why and the evidence gives only what or purpose, say the surah does not describe the manner, and give what it does say). Needs the full re-run and a look at the refusal count (58/58). Prompt changes invalidate `.llm_cache/`.
+- **The tester's "see" question:** get the exact wording and reproduce with `python scripts/debug_question.py "<text>"` (offline, "see" routes to the see/vision concept).
+- **Shorter AI headline:** the AI's first line can still restate a count that the evidence boxes show; a prompt rule ("one to three sentences; the app lists forms and ayahs separately") would fix it (same re-run caveat).
+- `al-mulk` typed as a word is treated as the surah name; `man` as English.
 - Review Imama's Root Tutor and quiz-feedback LLM paths (`rag/tutor*.py`, `rag/quiz_feedback.py`) against the same honesty rules before the paper describes them.
 - Makki/Madani surah facts: needs `data/raw/quran-data.xml` from Tanzil.
 
@@ -25,6 +36,21 @@ Ask Imama for about 20 NEW questions she has not shown anyone, written by a huma
 - Update the proposal and the system demonstration paper with final numbers (`04`), flagging dev vs fresh vs held-out.
 - Demo script: one root question, one meaning question, one refusal, one verifier catch, the fallback. Use `gemini-3.5-flash-lite`.
 - Evaluation slides must match the final numbers (the cost slide is already done).
+
+## Manual test checklist (run after any change to the assistant)
+Automated first: `python -m pytest -q` (276) and `cd frontend; npm test` (51). Then in the app (`uvicorn backend.main:app --reload`, `npm run dev`, `WASL_RETRIEVER=minilm` in `.env`), ask in the chat panel:
+| Question | Expected |
+|---|---|
+| How is the root of khalaqa used in this surah? | Headline, one evidence box per form (4 times, 2 forms), cited chips, AI badge |
+| how many times does the root قول appear in this Surah | 12 times, 2 forms; the 11-time form is collapsed (click to open) |
+| what does sab'a mean / what does أنشأكم mean | resolves to its root (سبع / نشأ), note below "Cited" |
+| What does Allazee mean | rootless word, database answer, 2 times, ayahs 2 and 3, badge "Database answer." |
+| does this surah make a mention of hell | Blaze evidence 5, 10, 11 plus "Also relevant" 6, 7, 8; AI badge |
+| How will Allah aid His people | meaning search; finds 67:20 (AI may say the surah does not say how) |
+| Which verses mention Allah? | still a root question (many ayahs) |
+| how many times does the root k-w-l appear | not recognised (correct, the root is not in the surah) |
+| Is it haram to disbelieve? / Explain Ayat al-Kursi | refusals with no badge |
+| any question with a wrong `LLM_MODEL` in `.env` | database answer, "The AI is unavailable...", Try again button |
 
 ## Open questions for the user
 - Which model for the demo? Recommendation: flash-lite (fast, free, over-refuses a little); 3.6-flash refuses less wrongly but is slow and times out.

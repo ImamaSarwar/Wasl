@@ -13,7 +13,7 @@
 
 ## Standing constraints (from the user)
 1. API key lives only in the git-ignored `.env`. Never paste the key in chat, commits or screenshots. A Hugging Face token is NOT needed.
-2. The user commits through **VS Code**, one big combined commit message. The assistant delivers code as **patches** the user applies (`git apply --ignore-whitespace <patch>`). Do not commit or push unless asked.
+2. The user commits one combined message per round (VS Code or PowerShell `git add -A; git commit; git push`). The assistant delivers code as **patches** the user applies (`git apply --ignore-whitespace <patch>`), built against the **latest `main` on GitHub** and verified with `git apply --check` on a fresh clone. The user keeps patch files in the repo root, so `git add -A` commits them; that is fine. Do not commit or push unless asked.
 3. Instructions: step by step, PowerShell-friendly, **plain English with copyable code blocks** (multi-line blocks are fine). Earlier chats used Hinglish; the user asked for normal English on 2026-11-27.
 4. Keep held-out questions honest. Any question used for tuning, or whose failures were seen and then fixed, becomes dev data.
 5. Never invent numbers. Costs need real token prices supplied by the user (already supplied and used for the cost slide; the user said to ignore the cost slide now).
@@ -25,6 +25,7 @@
 - The assistant's sandbox cannot call Gemini, and cannot download MiniLM (the proxy blocks Hugging Face). Anything needing either is run by the user locally; the user pastes the output (or attaches a txt file).
 - The sandbox CAN `git clone https://github.com/ImamaSarwar/Wasl.git` (worked on 2026-11-28) and can build the SQLite DB (`python scripts/build_db.py`, then `python -I -m pytest -q`). The DB is git-ignored and must be rebuilt in every new sandbox.
 - A stop hook sometimes asks to commit/push; decline, the user commits by hand.
+- Testers (Imama's group) send screenshots of the running app with feedback, often in Hinglish; read every screenshot, reproduce the problem offline with `pipeline.answer(...)` before changing code, and say plainly which items are bugs and which are AI judgement.
 - Before giving a command, check it against the code (`--help`, the script's arguments). Two wrong commands were given in this project from stale notes (see `06`).
 
 ## Environment on the user's machine
