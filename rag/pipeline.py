@@ -147,6 +147,13 @@ def _shown_ayahs(res):
     return sorted(nums)
 
 
+def _search_text(q):
+    """The question without 'Allah'/'God' for the meaning search only. As the subject of a sentence the name adds
+    nothing to what is being asked, and it pulls the search towards ayahs that merely contain it."""
+    s = re.sub(r"\s+", " ", re.sub(r"\b(?:allah|god)\b", " ", q, flags=re.I)).strip()
+    return s if re.search(r"[A-Za-z]{3,}", s) else q
+
+
 def _semantic(q, retriever=None, threshold=None, use_llm=False):
     """
     No root named: find ayahs by meaning. Refuse if even the best match is too weak.
@@ -156,7 +163,7 @@ def _semantic(q, retriever=None, threshold=None, use_llm=False):
     ret = retriever or retrieve.get_retriever()
     high = retrieve.threshold(ret.name) if threshold is None else threshold
     low = high if (threshold is not None or not use_llm) else retrieve.threshold_low(ret.name)
-    scored = ret.search(q, retrieve.TOP_K_LLM if use_llm else retrieve.TOP_K)
+    scored = ret.search(_search_text(q), retrieve.TOP_K_LLM if use_llm else retrieve.TOP_K)
     hits = [(n, sc) for n, sc in scored if sc >= low]
     if not hits:
         return _refuse(REFUSAL_NOT_FOUND, "no_match")

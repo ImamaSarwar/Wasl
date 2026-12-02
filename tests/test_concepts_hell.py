@@ -41,3 +41,11 @@ def test_database_only_hell_answer_includes_the_curated_ayahs():
     assert res["intent"] == "concept" and res["citations"] == [5, 6, 7, 8, 10, 11]
     assert "[67:6]" in res["answer"] and "Also relevant" in res["answer"]
     assert [v["ayah"] for v in res["view"]["verses"]] == [6, 7, 8]
+
+
+def test_allah_as_the_subject_does_not_change_what_the_meaning_search_finds():
+    assert pipeline._search_text("How will Allah aid His people") == "How will aid His people"
+    assert pipeline._search_text("Allah") == "Allah"                      # nothing else to search with
+    ret = retrieve.TfidfRetriever()
+    best = lambda q: ret.search(pipeline._search_text(q), 1)[0][0]       # noqa: E731
+    assert best("How will Allah aid His people") == best("How will He aid His people") == 20

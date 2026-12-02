@@ -1,0 +1,43 @@
+diff --git a/rag/pipeline.py b/rag/pipeline.py
+index b37c475..bb44034 100644
+--- a/rag/pipeline.py
++++ b/rag/pipeline.py
+@@ -147,6 +147,13 @@ def _shown_ayahs(res):
+     return sorted(nums)
+ 
+ 
++def _search_text(q):
++    """The question without 'Allah'/'God' for the meaning search only. As the subject of a sentence the name adds
++    nothing to what is being asked, and it pulls the search towards ayahs that merely contain it."""
++    s = re.sub(r"\s+", " ", re.sub(r"\b(?:allah|god)\b", " ", q, flags=re.I)).strip()
++    return s if re.search(r"[A-Za-z]{3,}", s) else q
++
++
+ def _semantic(q, retriever=None, threshold=None, use_llm=False):
+     """
+     No root named: find ayahs by meaning. Refuse if even the best match is too weak.
+@@ -156,7 +163,7 @@ def _semantic(q, retriever=None, threshold=None, use_llm=False):
+     ret = retriever or retrieve.get_retriever()
+     high = retrieve.threshold(ret.name) if threshold is None else threshold
+     low = high if (threshold is not None or not use_llm) else retrieve.threshold_low(ret.name)
+-    scored = ret.search(q, retrieve.TOP_K_LLM if use_llm else retrieve.TOP_K)
++    scored = ret.search(_search_text(q), retrieve.TOP_K_LLM if use_llm else retrieve.TOP_K)
+     hits = [(n, sc) for n, sc in scored if sc >= low]
+     if not hits:
+         return _refuse(REFUSAL_NOT_FOUND, "no_match")
+diff --git a/tests/test_concepts_hell.py b/tests/test_concepts_hell.py
+index 5946f85..dc29317 100644
+--- a/tests/test_concepts_hell.py
++++ b/tests/test_concepts_hell.py
+@@ -41,3 +41,11 @@ def test_database_only_hell_answer_includes_the_curated_ayahs():
+     assert res["intent"] == "concept" and res["citations"] == [5, 6, 7, 8, 10, 11]
+     assert "[67:6]" in res["answer"] and "Also relevant" in res["answer"]
+     assert [v["ayah"] for v in res["view"]["verses"]] == [6, 7, 8]
++
++
++def test_allah_as_the_subject_does_not_change_what_the_meaning_search_finds():
++    assert pipeline._search_text("How will Allah aid His people") == "How will aid His people"
++    assert pipeline._search_text("Allah") == "Allah"                      # nothing else to search with
++    ret = retrieve.TfidfRetriever()
++    best = lambda q: ret.search(pipeline._search_text(q), 1)[0][0]       # noqa: E731
++    assert best("How will Allah aid His people") == best("How will He aid His people") == 20
