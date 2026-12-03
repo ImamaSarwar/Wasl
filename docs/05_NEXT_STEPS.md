@@ -2,8 +2,8 @@
 
 The RAG/LLM code is functionally complete. What remains is measurement, one honest test, and the final write-up. The user has said NOT to update the proposal, paper or slides yet.
 
-## 0. Re-measure after the 2026-11-29 changes: DONE (2026-12-03) for the 170; fresh set still open
-Result: root 0.98/0.97, meaning hit 42/45, counts 50/50, refusals 58/58, false refusals 3/112; m03, m14 and m33 pass (details in `04`). Remaining here: run `--fresh` once. The original instructions follow.
+## 0. Re-measure after the 2026-11-29 changes: DONE (2026-12-03), 170 and fresh
+Result: root 0.98/0.97, meaning hit 42/45, counts 50/50, refusals 58/58, false refusals 3/112; m03, m14 and m33 pass (details in `04`). Fresh re-run: root 1.00/1.00, meaning 8/9, refusals 8/8, false refusals 1/24 (only f24 missed). The original instructions follow.
 
 The word lookup, hell topic, Allah guard and `_search_text` changed routing for a few dev questions (m03, m14, m33). Re-run the 170 comparison with MiniLM on and the same flags as before, then update `04`:
 ```powershell

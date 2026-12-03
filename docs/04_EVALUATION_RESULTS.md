@@ -26,7 +26,10 @@ For comparison, run 3 (before these changes, per the commit message): root P 0.9
 Earlier five-system table (run 2): prompt_only root P 0.70 / R 0.56, meaning 42/45 = 0.93, refusals 50/58, false refusals 10/112; semantic_only root 0.04/0.01, meaning 35/45, refusals 42/58, false refusals 67/112; exact_only 0.94/0.94, meaning 22/45; hybrid_db 0.94/0.94, meaning 35/45, refusals 54/58, false refusals 8/112. exact and hybrid_db scores are partly by construction (labels come from the same database).
 Failures in the latest dev run: over-refusals m03, m18, i08 (i08 should be relabelled "expected refuse"), i36 (label disputed); retrieval misses m17, m33, m22; fallbacks k02 (verifier gloss bug, FIXED by `wasl-gloss-match`) and g016 (model invented the transliteration "fūād"; correct rejection).
 
-## Fresh set (32 questions, run once)
+## Fresh set, re-run 2026-12-03 (32 questions; now dev data)
+hybrid_llm: root P/R 1.00/1.00 (n=15); meaning hit 8/9; counts 9/9; refusals 8/8; false refusals 1/24 = 0.04 [0.01-0.20]; latency median 1.35 s, p95 8.22 s. Only miss: f24 (protection from punishment except God), a literal-wording over-refusal. Do NOT report this as held-out: the set was used to fix resolver misses (including the word lookup), so the improvement from 0.87 to 1.00 is partly fitted. The honest number is the first run below.
+
+## Fresh set (32 questions, first run, 2026-11-28)
 | System | Root P / R | Meaning hit | Counts | Refusals ok | False refusals |
 |---|---|---|---|---|---|
 | hybrid_llm | 0.87 / 0.87 | 8/9 | 8/8 | 8/8 | 3/24 = 0.12 [0.04–0.31] |
@@ -64,7 +67,7 @@ Not a measurement; qualitative feedback on the running app. Most answers were ri
 - "mention of hell" refused while "heaven" worked: Hell had no topic entry; fixed with the hell topic and curated ayahs 6-8. This changes the route of dev questions m03, m14, m33 (now concept); o04 and i16 are caught by the scope gates either way.
 - "How will Allah aid His people" refused while "...He..." worked: fixed (`_LISTING` guard, `_search_text`).
 - Not changed: "what does 'the promise' refer to" refused (literal-wording over-refusal); "how" questions answered with a purpose as if it were a manner; a "see" question the tester reported as unanswered (exact wording never received).
-**The 170-run was re-measured after this round (see the latest dev run above): refusals stayed 58/58 and meaning hit rose from 39/45 to 42/45.** The fresh-set numbers were not re-measured.
+**The 170-run was re-measured after this round (see the latest dev run above): refusals stayed 58/58 and meaning hit rose from 39/45 to 42/45.** The fresh set was re-run too (see its section).
 
 ## Held-out round 1 (Imama's questions, before the final fixes; now consumed)
 51/62 pass; routing 28/35; root accuracy 15/19; refusals 24/27; false refusals 6/35 (17%); hit@3 12/14 through the pipeline.
@@ -73,8 +76,8 @@ Not a measurement; qualitative feedback on the running app. Most answers were ri
 | Target | Goal | Measured | Status |
 |---|---|---|---|
 | Routing | >=90% | 80% on held-out round 1 (not re-measured on a clean set) | Not shown |
-| Root accuracy | >=90% | 0.98/0.97 on the 170 dev run (2026-12-03); 0.87 on the fresh set (n=15, older) | Dev yes, fresh no, CIs wide |
-| False refusals | <=10% | 3% [1-8] dev (2026-12-03); 12% [4–31] fresh (older) | Borderline |
+| Root accuracy | >=90% | 0.98/0.97 on the 170 dev run (2026-12-03); 1.00 on the fresh set re-run (first run 0.87, n=15; fitted since) | Dev yes; first fresh run no; CIs wide |
+| False refusals | <=10% | 3% [1-8] dev (2026-12-03); 4% [1-20] fresh re-run (first run 12% [4-31]) | Borderline |
 | p95 latency | <5 s | 7.99 s dev on 2026-12-03 (median 1.09 s), 4.27 s fresh, 9.4-9.7 s earlier; spikes come from provider retries | Depends on provider health |
 | Invalid citations | 0 | 0 | Met |
 | Unsupported-claim rate | (promised) | 1/30 = 0.03 [0.01–0.17] (user); 3/30 = 0.10 [0.04–0.26] strict reading | Measured on n=30, wide interval |
