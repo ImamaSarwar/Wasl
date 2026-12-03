@@ -19,7 +19,7 @@ Require refusals correct to stay 58/58; compare root P/R, meaning hit (39/45 bef
 - **i36** ("mustaqeem and qiyamat root-wise"): label says root قوم; the surah has mustaqeem (ayah 22) but not qiyamat, and the system now refuses. Decide whether the label or the behaviour is right; document either way.
 
 ## 3. An honest held-out test
-Ask Imama for about 20 NEW questions she has not shown anyone, written by a human. Put them in a new file (for example `eval/heldout2.jsonl`, split `heldout2`), add a flag like `--fresh` for it, run once with `hybrid_llm prompt_only hybrid_db`, report, then treat as dev. `eval/fresh.jsonl` can no longer serve this purpose.
+(2026-12-04: Imama was busy, so the assistant wrote 30 in her testers' style: `eval/heldout2.jsonl`, run once, result in `04`. It is AI-written, so a human batch is still the only fully honest test.) Ask Imama for about 20 NEW questions she has not shown anyone, written by a human. Put them in a new file (for example `eval/heldout2.jsonl`, split `heldout2`), add a flag like `--fresh` for it, run once with `hybrid_llm prompt_only hybrid_db`, report, then treat as dev. `eval/fresh.jsonl` can no longer serve this purpose.
 
 ## 4. Optional remaining RAG/LLM work (only if time)
 - Compare questions: answers list each root's forms without a contrast (rated "partly helpful" 4 of 5). A prompt rule for compare ("state one difference using only the evidence") could fix it; re-run the 170 and require refusals correct to stay 58/58 and a fresh rating of the compare answers.
