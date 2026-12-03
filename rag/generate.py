@@ -42,7 +42,8 @@ def _label(root):
 def _extra_lines(extra):
     if not extra:
         return []
-    return ["ALSO CLOSE IN MEANING TO THE QUESTION (found by search; some may be unrelated):"] + \
+    return ["ALSO CLOSE IN MEANING TO THE QUESTION (found by search; some may be unrelated). These ayahs are NOT part "
+            "of the root evidence above: if you cite one, its claim is just {\"ayah\": N}, with no root, lemma or gloss:"] + \
         [f"[67:{a['ayah']}] translation: {a['translation']}" for a in extra]
 
 
