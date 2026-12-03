@@ -10,7 +10,7 @@ At line:2 char:1
  
 Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]
 Loading weights: 100%|ΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûê| 
-103/103 [00:00<00:00, 2058.24it/s]
+103/103 [00:00<00:00, 1492.81it/s]
 Warning: You are sending unauthenticated requests to the HF 
 Hub. Please set a HF_TOKEN to enable higher rate limits and 
 faster downloads.

@@ -1,0 +1,14 @@
+diff --git a/docs/04_EVALUATION_RESULTS.md b/docs/04_EVALUATION_RESULTS.md
+index 618105e..0e1ca3f 100644
+--- a/docs/04_EVALUATION_RESULTS.md
++++ b/docs/04_EVALUATION_RESULTS.md
+@@ -28,7 +28,8 @@ Failures in the latest dev run: over-refusals m03, m18, i08 (i08 should be relab
+ 
+ ## Written-after-the-fact set: `eval/heldout2.jsonl` (30 questions, run once, 2026-12-04)
+ AI-written (by the assistant) in the style of the testers' screenshots (casual, lowercase, words as printed, some Roman Urdu and Arabic), labelled from the database, never run before and no code changed in response. NOT human-written: the author knows the system, so treat it as a mild check, not an independent test. 10 root/word, 12 meaning-search, 8 must-refuse.
+-hybrid_llm: root P/R 0.86 [0.62-1.00] / 0.90 [0.70-1.00]; meaning hit 11/12; counts 6/6; refusals 8/8; false refusals 2/22 = 0.09 [0.03-0.28]; latency median 6.42 s, p95 16.22 s (slow provider that night; the pipeline itself was ~1 s on the other runs). Intervals are wide at this size.
++hybrid_llm: root-question ayah P/R 0.86 [0.62-1.00] / 0.90 [0.70-1.00] (these are ayah precision and recall, not root accuracy: 9 of the 10 root questions found exactly the right roots); meaning hit 11/12; counts 6/6; refusals 8/8; false refusals 2/22 = 0.09 [0.03-0.28]; latency median 6.42 s, p95 16.22 s (slow provider that night; the pipeline itself was ~1 s on the other runs). Intervals are wide at this size.
++Where the 0.86 comes from: h06 (a miss, scores 0/0) and h10 (concept, "punishment": cited 5, 6, 10, 11, 28 = precision 0.6, because the label lists only the root عذب while 10 and 11 are the Blaze ayahs the hell topic correctly adds; a labelling artifact, not a wrong answer). Every other root question scored 1.0/1.0.
+ Failures: h06 "what does 'yaqbidna' mean" (refused before the LLM: the database transliteration is "Wa-yaqbidn", so the typed form matches neither the spelling nor a prefix; partly my guess at the spelling, but a user typing from memory would hit the same); h17 "what do the keepers of the fire ask the people thrown in?" (MiniLM missed ayah 8, so the refusal was correct; TF-IDF ranks 8 first; "fire" alone does not trigger the hell topic). Not fixed, and not to be fixed against this set if it is to stay an honest number.
+ 
+ ## Fresh set, re-run 2026-12-03 (32 questions; now dev data)
