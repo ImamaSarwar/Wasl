@@ -1,0 +1,55 @@
+diff --git a/docs/04_EVALUATION_RESULTS.md b/docs/04_EVALUATION_RESULTS.md
+index 4bd820c..6ae3613 100644
+--- a/docs/04_EVALUATION_RESULTS.md
++++ b/docs/04_EVALUATION_RESULTS.md
+@@ -15,7 +15,12 @@ Rule: any question used for tuning, or whose failures were seen and then fixed,
+ ## Five systems compared
+ `prompt_only` (Gemini, no retrieval), `semantic_only` (MiniLM), `exact_only` (exact root lookup), `hybrid_db` (lookup plus MiniLM, database answer), `hybrid_llm` (Wasl: same plus Gemini, verifier, DB fallback).
+ 
+-## Latest dev run (170 questions, after TOP_K_LLM=5 and prompt rule 10, before the gloss/resolver patches)
++## Latest dev run (170 questions, 2026-12-03, after the word lookup, hell topic, Allah guard and the extra-ayah prompt line)
++hybrid_llm: root precision 0.98 [0.95-1.00], recall 0.97 [0.93-1.00]; meaning-search hit 42/45 = 0.93 [0.82-0.98], precision 0.85; counts right 50/50 = 1.00 [0.93-1.00]; refusals correct 58/58 = 1.00 [0.94-1.00]; false refusals 3/112 = 0.03 [0.01-0.08]; latency median 1.09 s, p95 7.99 s (provider retries, not the pipeline); 124 calls, 130,063 tokens in, 16,566 out.
++Failures (4 in 3 groups): over-refusals i08 and i36 (i08 should be relabelled "expected refuse", i36's label is disputed); retrieval misses m17 and m22; one fallback g016 (the model invented the transliteration "fuad"; correct rejection). m03, m14 and m33 now pass: the hand-picked hell ayahs 6-8 reach the model.
++m14 detail: after the hell topic first went in, m14 was rejected because the prompt said "hell -> root sa'ara" and the model attached that root to ayahs 6-8, which lack it. The extra-ayah heading now says those ayahs are not part of the root evidence and must be cited by number only. The verifier was not loosened (a test checks a wrong root claim is still rejected).
++
++### Previous dev run (after TOP_K_LLM=5 and prompt rule 10, before the gloss/resolver patches)
+ hybrid_llm: root precision 0.98 [0.95–1.00], recall 0.97 [0.93–1.00]; meaning-search hit 39/45 = 0.87 [0.74–0.94], precision 0.82; counts right 50/50; refusals correct 58/58 [0.94–1.00]; false refusals 6/112 = 0.05 [0.02–0.11]; latency median 1.08 s, p95 1.80 s; 126 calls, 131,761 tokens in, 16,424 out.
+ For comparison, run 3 (before these changes, per the commit message): root P 0.98 / R 0.95, counts 50/50, refusals 58/58, false refusals 8/112 (7%), p95 9.43 s. Run 2 (earlier): root 0.92/0.89, meaning hit 36/45, false refusals 12/112 (11%), p95 9.70 s (503 retry waits).
+ Earlier five-system table (run 2): prompt_only root P 0.70 / R 0.56, meaning 42/45 = 0.93, refusals 50/58, false refusals 10/112; semantic_only root 0.04/0.01, meaning 35/45, refusals 42/58, false refusals 67/112; exact_only 0.94/0.94, meaning 22/45; hybrid_db 0.94/0.94, meaning 35/45, refusals 54/58, false refusals 8/112. exact and hybrid_db scores are partly by construction (labels come from the same database).
+@@ -59,7 +64,7 @@ Not a measurement; qualitative feedback on the running app. Most answers were ri
+ - "mention of hell" refused while "heaven" worked: Hell had no topic entry; fixed with the hell topic and curated ayahs 6-8. This changes the route of dev questions m03, m14, m33 (now concept); o04 and i16 are caught by the scope gates either way.
+ - "How will Allah aid His people" refused while "...He..." worked: fixed (`_LISTING` guard, `_search_text`).
+ - Not changed: "what does 'the promise' refer to" refused (literal-wording over-refusal); "how" questions answered with a purpose as if it were a manner; a "see" question the tester reported as unanswered (exact wording never received).
+-**The 170-run and fresh-set numbers above predate this round and were not re-measured.** No prompt change was made, so the reply cache stays valid; re-running `hybrid_llm` on the 170 is the check (see `05`).
++**The 170-run was re-measured after this round (see the latest dev run above): refusals stayed 58/58 and meaning hit rose from 39/45 to 42/45.** The fresh-set numbers were not re-measured.
+ 
+ ## Held-out round 1 (Imama's questions, before the final fixes; now consumed)
+ 51/62 pass; routing 28/35; root accuracy 15/19; refusals 24/27; false refusals 6/35 (17%); hit@3 12/14 through the pipeline.
+@@ -68,9 +73,9 @@ Not a measurement; qualitative feedback on the running app. Most answers were ri
+ | Target | Goal | Measured | Status |
+ |---|---|---|---|
+ | Routing | >=90% | 80% on held-out round 1 (not re-measured on a clean set) | Not shown |
+-| Root accuracy | >=90% | 0.98/0.97 on the 170 dev run; 0.87 on the fresh set (n=15) | Dev yes, fresh no, CIs wide |
+-| False refusals | <=10% | 5% [2–11] dev; 12% [4–31] fresh | Borderline |
+-| p95 latency | <5 s | 1.80 s dev, 4.27 s fresh, but 9.4–9.7 s in earlier runs with 503 retries | Depends on provider health |
++| Root accuracy | >=90% | 0.98/0.97 on the 170 dev run (2026-12-03); 0.87 on the fresh set (n=15, older) | Dev yes, fresh no, CIs wide |
++| False refusals | <=10% | 3% [1-8] dev (2026-12-03); 12% [4–31] fresh (older) | Borderline |
++| p95 latency | <5 s | 7.99 s dev on 2026-12-03 (median 1.09 s), 4.27 s fresh, 9.4-9.7 s earlier; spikes come from provider retries | Depends on provider health |
+ | Invalid citations | 0 | 0 | Met |
+ | Unsupported-claim rate | (promised) | 1/30 = 0.03 [0.01–0.17] (user); 3/30 = 0.10 [0.04–0.26] strict reading | Measured on n=30, wide interval |
+ Never claim the held-out numbers support the proposal targets without these caveats.
+diff --git a/docs/05_NEXT_STEPS.md b/docs/05_NEXT_STEPS.md
+index 56d5c40..ba24390 100644
+--- a/docs/05_NEXT_STEPS.md
++++ b/docs/05_NEXT_STEPS.md
+@@ -2,7 +2,9 @@
+ 
+ The RAG/LLM code is functionally complete. What remains is measurement, one honest test, and the final write-up. The user has said NOT to update the proposal, paper or slides yet.
+ 
+-## 0. Re-measure after the 2026-11-29 changes (do first, about one run)
++## 0. Re-measure after the 2026-11-29 changes: DONE (2026-12-03) for the 170; fresh set still open
++Result: root 0.98/0.97, meaning hit 42/45, counts 50/50, refusals 58/58, false refusals 3/112; m03, m14 and m33 pass (details in `04`). Remaining here: run `--fresh` once. The original instructions follow.
++
+ The word lookup, hell topic, Allah guard and `_search_text` changed routing for a few dev questions (m03, m14, m33). Re-run the 170 comparison with MiniLM on and the same flags as before, then update `04`:
+ ```powershell
+ python -m eval.run_baselines --retriever minilm --systems hybrid_llm --with-generated --generated-sample 40

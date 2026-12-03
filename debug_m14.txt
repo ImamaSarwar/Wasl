@@ -1,38 +1,67 @@
 ﻿question:  How does the surah describe the sound of Hell?
 python : 
-At line:3 char:1
-+ python scripts/debug_question.py m14 2>&1 | Out-File -Encoding 
-utf8 d ...
+At line:2 char:1
++ python scripts/debug_question.py m14 2>&1 | Out-File 
+-Encoding utf8 d ...
 + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : NotSpecified: (:String) [], RemoteE 
-   xception
+    + CategoryInfo          : NotSpecified: (:String) [], R 
+   emoteException
     + FullyQualifiedErrorId : NativeCommandError
  
 Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]
-Loading weights: 100%|ΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûê| 103/103 
-[00:00<00:00, 2158.52it/s]
-Warning: You are sending unauthenticated requests to the HF Hub. 
-Please set a HF_TOKEN to enable higher rate limits and faster 
-downloads.
+Loading weights: 100%|ΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûêΓûê| 
+103/103 [00:00<00:00, 2058.24it/s]
+Warning: You are sending unauthenticated requests to the HF 
+Hub. Please set a HF_TOKEN to enable higher rate limits and 
+faster downloads.
 retriever: minilm (answer above 0.38, ask the LLM from 0.28)
-route:     intent=semantic  roots=[]  matched=[]
-candidates: 6 (0.399), 15 (0.358), 5 (0.304)
+route:     intent=concept  roots=['╪│╪╣╪▒']  matched=[{'root': '╪│╪╣╪▒', 'via': 'concept', 'matched': 'hell'}]
 
 --- evidence prompt sent to the LLM ----------------------------------------
 QUESTION: How does the surah describe the sound of Hell?
-QUESTION TYPE: semantic
+QUESTION TYPE: concept
+MATCHED: "hell" -> root ╪│╪╣╪▒ (s╩┐r) (topic word)
 
 EVIDENCE (the only facts you may use):
-AYAHS (closest in meaning to the question; no root was named):
+ROOT ╪│╪╣╪▒ (s╩┐r): 3 occurrence(s) in the surah, 1 form(s)
+  FORM ╪│┘Ä╪╣┘É┘è╪▒ | count 3 | meanings: "(of) the Blaze" | ayahs: 5, 10, 11
+AYAHS:
+[67:5] translation: And We have certainly beautified the nearest heaven with stars and have made [from] them what is thrown at the devils and have prepared for them the punishment of the Blaze.
+    word ╪º┘ä╪│┘æ┘Ä╪╣┘É┘è╪▒┘É | root ╪│╪╣╪▒ | lemma ╪│┘Ä╪╣┘É┘è╪▒ | meaning "(of) the Blaze"
+[67:10] translation: And they will say, "If only we had been listening or reasoning, we would not be among the companions of the Blaze."
+    word ╪º┘ä╪│┘æ┘Ä╪╣┘É┘è╪▒┘É | root ╪│╪╣╪▒ | lemma ╪│┘Ä╪╣┘É┘è╪▒ | meaning "(of) the Blaze"
+[67:11] translation: And they will admit their sin, so [it is] alienation for the companions of the Blaze.
+    word ╪º┘ä╪│┘æ┘Ä╪╣┘É┘è╪▒┘É | root ╪│╪╣╪▒ | lemma ╪│┘Ä╪╣┘É┘è╪▒ | meaning "(of) the Blaze"
+ALSO CLOSE IN MEANING TO THE QUESTION (found by search; some may be unrelated). These ayahs are NOT part of the root evidence above: if you cite one, its claim is just {"ayah": N}, with no root, lemma or gloss:
 [67:6] translation: And for those who disbelieved in their Lord is the punishment of Hell, and wretched is the destination.
 [67:15] translation: It is He who made the earth tame for you - so walk among its slopes and eat of His provision - and to Him is the resurrection.
-[67:5] translation: And We have certainly beautified the nearest heaven with stars and have made [from] them what is thrown at the devils and have prepared for them the punishment of the Blaze.
+[67:7] translation: When they are thrown into it, they hear from it a [dreadful] inhaling while it boils up.
+[67:8] translation: It almost bursts with rage. Every time a company is thrown into it, its keepers ask them, "Did there not come to you a warner?"
 
 --- raw model reply --------------------------------------------------------
-{"refuse": true, "answer": "", "claims": [], "reason": "The provided evidence does not contain information describing the sound of Hell."}
+{"refuse": false,
+ "answer": "The surah describes that when people are thrown into it, they hear from it a \"[dreadful] inhaling while it boils up\" [67:7], and that it \"almost bursts with rage\" [67:8]. It also mentions the punishment of the Blaze in [67:5], [67:10], and [67:11].",
+ "claims": [
+  {"ayah": 5, "root": "╪│╪╣╪▒", "lemma": "╪│┘Ä╪╣┘É┘è╪▒", "gloss": "(of) the Blaze"},
+  {"ayah": 10, "root": "╪│╪╣╪▒", "lemma": "╪│┘Ä╪╣┘É┘è╪▒", "gloss": "(of) the Blaze"},
+  {"ayah": 11, "root": "╪│╪╣╪▒", "lemma": "╪│┘Ä╪╣┘É┘è╪▒", "gloss": "(of) the Blaze"}
+ ]
+}
 
 --- verifier ---------------------------------------------------------------
 passed
 
---- final answer (generated_by=llm, refused=True) ----------
-I can't answer that from the evidence I retrieved for Surah Al-Mulk. Try naming a root or word form, or ask about a topic in the surah.
+--- final answer (generated_by=llm, refused=False) ----------
+The surah describes that when people are thrown into it, they hear from it a "[dreadful] inhaling while it boils up" [67:7], and that it "almost bursts with rage" [67:8]. It also mentions the punishment of the Blaze in [67:5], [67:10], and [67:11].
+
+Evidence:
+The root ╪│╪╣╪▒ (s╩┐r) occurs 3 times in Surah Al-Mulk, in 1 word form: ╪│┘Ä╪╣┘É┘è╪▒ "(of) the Blaze" (3 times, ayahs 5, 10, 11).
+
+[67:5] And We have certainly beautified the nearest heaven with stars and have made [from] them what is thrown at the devils and have prepared for them the punishment of the Blaze.
+[67:10] And they will say, "If only we had been listening or reasoning, we would not be among the companions of the Blaze."
+[67:11] And they will admit their sin, so [it is] alienation for the companions of the Blaze.
+
+Also relevant (these ayahs name the topic but share no root):
+[67:6] And for those who disbelieved in their Lord is the punishment of Hell, and wretched is the destination.
+[67:7] When they are thrown into it, they hear from it a [dreadful] inhaling while it boils up.
+[67:8] It almost bursts with rage. Every time a company is thrown into it, its keepers ask them, "Did there not come to you a warner?"

@@ -1,0 +1,50 @@
+diff --git a/rag/generate.py b/rag/generate.py
+index d52b0bd..ff008ce 100644
+--- a/rag/generate.py
++++ b/rag/generate.py
+@@ -42,7 +42,8 @@ def _label(root):
+ def _extra_lines(extra):
+     if not extra:
+         return []
+-    return ["ALSO CLOSE IN MEANING TO THE QUESTION (found by search; some may be unrelated):"] + \
++    return ["ALSO CLOSE IN MEANING TO THE QUESTION (found by search; some may be unrelated). These ayahs are NOT part "
++            "of the root evidence above: if you cite one, its claim is just {\"ayah\": N}, with no root, lemma or gloss:"] + \
+         [f"[67:{a['ayah']}] translation: {a['translation']}" for a in extra]
+ 
+ 
+diff --git a/tests/test_concepts_hell.py b/tests/test_concepts_hell.py
+index dc29317..ff44c85 100644
+--- a/tests/test_concepts_hell.py
++++ b/tests/test_concepts_hell.py
+@@ -49,3 +49,31 @@ def test_allah_as_the_subject_does_not_change_what_the_meaning_search_finds():
+     ret = retrieve.TfidfRetriever()
+     best = lambda q: ret.search(pipeline._search_text(q), 1)[0][0]       # noqa: E731
+     assert best("How will Allah aid His people") == best("How will He aid His people") == 20
++
++
++def _hell_case(monkeypatch):
++    seen = {}
++    monkeypatch.setattr(pipeline, "_with_llm", lambda res, *a, **k: seen.update(res=res) or res)
++    pipeline.answer("How does the surah describe the sound of Hell?", retriever=retrieve.TfidfRetriever(), use_llm=True)
++    return seen["res"]
++
++
++def test_the_prompt_tells_the_model_to_cite_extra_ayahs_without_a_root(monkeypatch):
++    from rag import generate
++    res = _hell_case(monkeypatch)
++    prompt = generate.build_user_prompt("q", res["intent"], res["evidence"], matched=res["matched"], extra=res["extra"])
++    assert "NOT part of the root evidence" in prompt and '{"ayah": N}' in prompt
++
++
++def test_an_extra_ayah_cited_without_a_root_passes_but_a_wrong_root_claim_is_still_rejected(monkeypatch):
++    import json
++
++    from rag import verify
++    res = _hell_case(monkeypatch)
++    ok = {"refuse": False, "answer": 'Those thrown in hear "a [dreadful] inhaling while it boils up" [67:7].',
++          "claims": [{"ayah": 7}]}
++    bad = {**ok, "claims": [{"ayah": 7, "root": "سعر", "lemma": "سَعِير", "gloss": "(of) the Blaze"}]}
++    check = lambda r: verify.check(json.dumps(r, ensure_ascii=False), res["intent"], res["evidence"],  # noqa: E731
++                                   question="How does the surah describe the sound of Hell?", extra=res["extra"])
++    assert check(ok)[1] == [], check(ok)[1]
++    assert "does not occur in ayah 7" in " ".join(check(bad)[1])
