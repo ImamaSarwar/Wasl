@@ -253,6 +253,9 @@ def main():
     ap.add_argument("--fresh", action="store_true",
                     help="use ONLY eval/fresh.jsonl, the 32 untouched questions. Run it once, report it, then "
                          "treat it as dev data (any fix made after seeing it makes it dev)")
+    ap.add_argument("--heldout2", action="store_true",
+                    help="use ONLY eval/heldout2.jsonl (30 questions written 2026-12-03 in the style of the testers' "
+                         "screenshots, never run before). AI-written, not human: report it as such. Run once, then dev")
     ap.add_argument("--generated-sample", type=int, default=0, metavar="N",
                     help="with --with-generated: use only N of the generated questions (evenly spread), "
                          "to save LLM quota")
@@ -265,7 +268,7 @@ def main():
     a = ap.parse_args()
 
     systems = [s for s in a.systems if not (a.no_llm and s in USES_LLM)]
-    files = ("fresh.jsonl",) if a.fresh else \
+    files = ("heldout2.jsonl",) if a.heldout2 else ("fresh.jsonl",) if a.fresh else \
         ("questions.jsonl", "generated.jsonl") if a.with_generated else ("questions.jsonl",)
     qs = load("all", files)
     if a.only:

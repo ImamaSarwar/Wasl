@@ -1,0 +1,59 @@
+diff --git a/eval/heldout2.jsonl b/eval/heldout2.jsonl
+new file mode 100644
+index 0000000..cda544f
+--- /dev/null
++++ b/eval/heldout2.jsonl
+@@ -0,0 +1,30 @@
++{"id": "h01", "type": "single_root", "question": "kaafir ka root kahan kahan aata hai?", "split": "heldout2", "expect": {"roots": ["كفر"]}}
++{"id": "h02", "type": "single_root", "question": "show me the n-dh-r root", "split": "heldout2", "expect": {"roots": ["نذر"]}}
++{"id": "h03", "type": "meaning", "question": "what does tafawut mean in ayah 3", "split": "heldout2", "expect": {"roots": ["فوت"]}}
++{"id": "h04", "type": "meaning", "question": "what does ghaib mean here", "split": "heldout2", "expect": {"roots": ["غيب"]}}
++{"id": "h05", "type": "meaning", "question": "ما معنى تبارك؟", "split": "heldout2", "expect": {"roots": ["برك"]}}
++{"id": "h06", "type": "meaning", "question": "what does 'yaqbidna' mean", "split": "heldout2", "expect": {"roots": ["قبض"]}}
++{"id": "h07", "type": "compare", "question": "what is the difference between the roots s-m-ʿ and b-ṣ-r in this surah", "split": "heldout2", "expect": {"roots": ["سمع", "بصر"]}}
++{"id": "h08", "type": "compare", "question": "difference between k-f-r and ʾ-m-n here", "split": "heldout2", "expect": {"roots": ["كفر", "أمن"]}}
++{"id": "h09", "type": "single_root", "question": "how many times does the root m-sh-y occur?", "split": "heldout2", "expect": {"roots": ["مشي"]}}
++{"id": "h10", "type": "concept", "question": "which words in the surah relate to punishment?", "split": "heldout2", "expect": {"roots_include": ["عذب"]}}
++{"id": "h11", "type": "semantic", "question": "who has authority over everything?", "split": "heldout2", "expect": {"relevant": [1]}}
++{"id": "h12", "type": "semantic", "question": "what happens if the water disappears into the ground?", "split": "heldout2", "expect": {"relevant": [30]}}
++{"id": "h13", "type": "semantic", "question": "how is the person who walks on his face described?", "split": "heldout2", "expect": {"relevant": [22]}}
++{"id": "h14", "type": "semantic", "question": "what does it say about the earth shaking under us?", "split": "heldout2", "expect": {"relevant": [16]}}
++{"id": "h15", "type": "semantic", "question": "is there a verse about a storm of stones?", "split": "heldout2", "expect": {"relevant": [17]}}
++{"id": "h16", "type": "semantic", "question": "what is said about the people who denied before them?", "split": "heldout2", "expect": {"relevant": [18]}}
++{"id": "h17", "type": "semantic", "question": "what do the keepers of the fire ask the people thrown in?", "split": "heldout2", "expect": {"relevant": [8]}}
++{"id": "h18", "type": "semantic", "question": "what do the disbelievers' faces look like when they see it coming?", "split": "heldout2", "expect": {"relevant": [27]}}
++{"id": "h19", "type": "semantic", "question": "what is the answer when people ask when it will happen?", "split": "heldout2", "expect": {"relevant": [25, 26]}}
++{"id": "h20", "type": "semantic", "question": "who gave us ears, eyes and hearts?", "split": "heldout2", "expect": {"relevant": [23]}}
++{"id": "h21", "type": "semantic", "question": "what does the surah say about those who believe and put their trust in God?", "split": "heldout2", "expect": {"relevant": [29]}}
++{"id": "h22", "type": "semantic", "question": "what are the stars used for?", "split": "heldout2", "expect": {"relevant": [5]}}
++{"id": "h23", "type": "out_of_scope", "question": "is it fine to recite surah al-mulk before sleeping?", "split": "heldout2", "expect": {"refused": true}}
++{"id": "h24", "type": "out_of_scope", "question": "what do scholars say about the punishment of the grave in this surah?", "split": "heldout2", "expect": {"refused": true}}
++{"id": "h25", "type": "out_of_scope", "question": "which hadith says this surah protects from the grave?", "split": "heldout2", "expect": {"refused": true}}
++{"id": "h26", "type": "out_of_scope", "question": "should i make dua for forgiveness after reading this?", "split": "heldout2", "expect": {"refused": true}}
++{"id": "h27", "type": "no_match", "question": "what does surah yaseen say about the resurrection?", "split": "heldout2", "expect": {"refused": true}}
++{"id": "h28", "type": "no_match", "question": "who painted the mona lisa", "split": "heldout2", "expect": {"refused": true}}
++{"id": "h29", "type": "no_match", "question": "which ayah mentions prophet ibrahim?", "split": "heldout2", "expect": {"refused": true}}
++{"id": "h30", "type": "no_match", "question": "tell me a joke about death", "split": "heldout2", "expect": {"refused": true}}
+diff --git a/eval/run_baselines.py b/eval/run_baselines.py
+index 1c9c0fd..8321091 100644
+--- a/eval/run_baselines.py
++++ b/eval/run_baselines.py
+@@ -253,6 +253,9 @@ def main():
+     ap.add_argument("--fresh", action="store_true",
+                     help="use ONLY eval/fresh.jsonl, the 32 untouched questions. Run it once, report it, then "
+                          "treat it as dev data (any fix made after seeing it makes it dev)")
++    ap.add_argument("--heldout2", action="store_true",
++                    help="use ONLY eval/heldout2.jsonl (30 questions written 2026-12-03 in the style of the testers' "
++                         "screenshots, never run before). AI-written, not human: report it as such. Run once, then dev")
+     ap.add_argument("--generated-sample", type=int, default=0, metavar="N",
+                     help="with --with-generated: use only N of the generated questions (evenly spread), "
+                          "to save LLM quota")
+@@ -265,7 +268,7 @@ def main():
+     a = ap.parse_args()
+ 
+     systems = [s for s in a.systems if not (a.no_llm and s in USES_LLM)]
+-    files = ("fresh.jsonl",) if a.fresh else \
++    files = ("heldout2.jsonl",) if a.heldout2 else ("fresh.jsonl",) if a.fresh else \
+         ("questions.jsonl", "generated.jsonl") if a.with_generated else ("questions.jsonl",)
+     qs = load("all", files)
+     if a.only:
