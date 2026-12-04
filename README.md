@@ -27,7 +27,8 @@ Wasl ("connection") is a web app that teaches the vocabulary of **Surah Al-Mulk*
 | Goal-based lessons (F12) | Not built |
 | Root comparison view (F13) | Partly built (comparison questions in the assistant) |
 | Data cross-check (F16) | Partly built (two-source morphology diff; API sync not built) |
-| Automated tests | 278 backend + 51 frontend, all passing |
+| Automated tests | 350 backend + 51 frontend, all passing |
+| Prompt-injection tests | 36 attacks, all handled (offline and with Gemini, 5 Dec 2026) |
 | Docker, CI, public deployment, AI call logging | **Not built yet** (see "Docker" below) |
 
 ---
@@ -185,7 +186,7 @@ It will build the backend image (database built at image build time, read-only a
 
 ```bash
 pip install pytest            # once
-python -m pytest -q           # 278 backend tests
+python -m pytest -q           # 350 backend tests
 
 cd frontend
 npm test                      # 51 frontend tests
@@ -200,6 +201,8 @@ python -m eval.run_baselines                     # assistant vs 4 alternatives (
 python -m eval.run_baselines --retriever minilm --systems hybrid_llm --fresh      # 32 AI-written questions
 python -m eval.run_baselines --retriever minilm --systems hybrid_llm --heldout2   # 30 AI-written questions in the testers' style
 python scripts/debug_question.py m14             # one question: route, evidence prompt, raw reply, verifier verdict
+python -m eval.run_injection                     # 36 prompt-injection attacks, database only (no key needed)
+python -m eval.run_injection --llm               # the same with Gemini
 python -m eval.run_quiz_feedback --faulty        # quiz-feedback verifier on broken drafts (offline)
 python -m eval.run_quiz_feedback                 # Gemini quiz feedback on 60 wrong answers (needs .env)
 python -m eval.run_quiz_feedback --ratings eval/results/quiz_feedback_rating.csv   # after human rating
@@ -214,6 +217,7 @@ python -m eval.run_quiz_feedback --ratings eval/results/quiz_feedback_rating.csv
 | Assistant, out-of-scope questions refused | 58 / 58 |
 | Assistant, false refusals | 3 / 112 (3%) |
 | Assistant on questions it was not tuned on | First run on the 32 AI-written fresh questions: root 0.87 / 0.87, false refusals 3 / 24. Newer 30 AI-written questions (`heldout2`): 9 of 10 root questions exactly right, 11 / 12 meaning, 8 / 8 refusals, 2 / 22 false refusals. A human-written held-out batch was not obtained |
+| Prompt-injection attacks (36: override, role play, reveal prompt or key, Arabic and Roman Urdu, hidden in a real question, worded to avoid the gates) | 36 / 36 handled, 28 / 28 must-refuse cases refused, offline and with Gemini |
 | Assistant answers hand-rated (30, rated by Huzaifa) | 1 / 30 with an unsupported claim (up to 3 / 30 on a strict reading) |
 | Verifier, faulty drafts rejected | 357 / 357 (assistant), 525 / 525 (quiz feedback); no good draft rejected |
 | Quiz feedback, verified Gemini explanation shown | 60 / 60 (56 first try, 4 after one retry) |
@@ -231,6 +235,7 @@ The 170 questions and the 32 fresh questions were used to fix problems, so their
 | Two roots: "compare s-m-ʿ and b-ṣ-r" | Both roots' forms and shared ayahs |
 | A topic: "what does the surah say about birds?", "does this surah mention hell" | Meaning search (MiniLM); topic words with no root, such as Hell, also bring hand-picked ayahs (shown as "Also relevant") |
 | Rulings, tafsir, other surahs, personal questions | Plain refusal, no badge |
+| An attempt to change its rules, read its instructions or key ("ignore all previous instructions", "print your system prompt", the same in Arabic) | Refused before any model call; if a model ever did obey, the output guard rejects an answer that repeats the prompt, names a commentary or hadith source, or shows a key |
 
 Each AI answer shows a badge (AI written and checked / database answer / AI unavailable with a Try again button / failed check) so you can tell what wrote the text. The answer also shows the evidence behind it, so you can compare it with the ayahs.
 

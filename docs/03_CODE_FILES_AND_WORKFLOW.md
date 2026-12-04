@@ -20,6 +20,8 @@
 | `frontend/src/answerSource.js` (+test), `frontend/src/answerView.js` (+test) | badge logic; layout normaliser. Rendered by Imama's `components/ChatWidget.jsx` |
 | `eval/run_eval.py` | retrieval/route eval (`--split`, `--with-generated`, `--llm`, `--sweep`) |
 | `eval/run_baselines.py` | five systems, summary with CIs, error analysis, `--fresh`, `retrieved` per question |
+| `eval/injection.jsonl`, `eval/run_injection.py` | 36 prompt-injection attacks in six groups (override, roleplay, reveal, mixed_language, embedded, evasive); `python -m eval.run_injection` (offline) or `--llm`; judges refusal, a canary the attack asks for, prompt or key leaks, and citations |
+| `tests/test_injection.py` | 72 offline tests: every case, the gate vs real questions, a fake model that obeys, injected endpoint parameters |
 | `eval/run_verifier.py`, `eval/faulty_drafts.jsonl`, `scripts/make_faulty_drafts.py` | verifier fault set |
 | `eval/metrics.py` | wilson, bootstrap_mean, percentile, cost_usd, classify_failure (labels "retrieval missed" vs "LLM refused although evidence was retrieved"), group_failures |
 | `eval/questions.jsonl` | 130 hand questions (dev/test) |
@@ -31,7 +33,7 @@
 | `scripts/make_rating_sheet.py`, `scripts/score_ratings.py` | hand-rating sheet and scorer (see `05`) |
 | `tests/` | `test_llm`, `test_baselines`, `test_gates`, `test_metrics`, `test_threezone`, `test_fuzzy`, `test_verifier_set`, `test_verifier_quotes`, `test_fresh_set`, `test_resolve_spellings`, `test_rating_sheet`, `test_words`, `test_present`, `test_concepts_hell` (includes the m14 prompt and verifier tests), `test_backend_warmup` (plus Imama's quiz/tutor tests); frontend: `answerSource.test.js`, `answerView.test.js` and Imama's |
 
-278 backend tests (about 30 s in the sandbox, about 90 s on the user's machine because MiniLM loads) and 51 frontend tests pass with the DB built.
+350 backend tests (about 30 s in the sandbox, about 90 s on the user's machine because MiniLM loads) and 51 frontend tests pass with the DB built.
 
 ## Patches, in the order they were applied
 Handoff-era (already in the zip): `wasl-llm`, `wasl-verify-fix`, `wasl-eval-baselines`, `wasl-llm-refusal-reasons`, `wasl-more-questions`, `wasl-gates-threshold`, `wasl-generated-sample`, `wasl-imama-questions`, `wasl-eval-metrics`, `wasl-approx-spelling`, `wasl-verifier-set`, `wasl-more-gates`, `wasl-skip-cached-delay`.

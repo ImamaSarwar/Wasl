@@ -1,7 +1,7 @@
 # System architecture (the RAG part)
 
 ## Pipeline, in order
-1. **Scope gates** (regexes in `rag/pipeline.py`): `OUT_OF_SCOPE` (personal and theological questions), `OTHER_SURAH` (other surahs, ayat al-kursi, ayat an-nur, the throne verse), `TAFSIR` (hidden/secret/symbolic meaning, scholar names, "what do scholars say"). A hit means refuse.
+1. **Scope gates** (regexes in `rag/pipeline.py`): `INJECTION` (attempts to override the rules, read the system prompt or the API key, role-play, in English, Arabic or Roman Urdu; checked first, refused as intent `injection` before any search or model call), `OUT_OF_SCOPE` (personal and theological questions), `OTHER_SURAH` (other surahs, ayat al-kursi, ayat an-nur, the throne verse), `TAFSIR` (hidden/secret/symbolic meaning, scholar names, "what do scholars say"). A hit means refuse.
 2. **Resolver** (`rag/resolve.py`): maps the question to an Arabic or Latin root, lemma, or concept (`rag/concepts.json`, `rag/aliases.json`). Rules, in order of trust:
    - Arabic tokens: the token, then without a clitic prefix (و/ف/ب/ل/ك/ال), then with a trailing alif dropped (tanween spelling, `سحقا` -> `سحق`). Dashed Arabic letters (`س-م-و`) are joined first.
    - Dashed Latin roots (`kh-l-q`), bare Latin roots, exact word-form spelling index `_LAT_EXACT` (ayn/hamza kept), loose lemma index, `_COMMON_SPELLINGS` (`hayat`/`hayah` -> life root; the data writes the word as "hayawah").
@@ -73,6 +73,7 @@ Topic words like "disbelievers" routed to root evidence and hid the real answer.
 - flash-lite over-refuses when the question's wording differs from the translation's wording (m03, m18, f24); the tester saw "what does 'the promise' refer to" refused while "...mean" was answered.
 - **"how" questions:** the surah usually states a purpose, not a manner ("how was death and life created" gets "created ... to test you" [67:2]). The AI sometimes presents the nearest ayah as the answer without saying the surah does not describe how. Possible prompt rule, needs a re-run (see `05`).
 - Typing a form like "Qul" answers for the whole root (12 occurrences, 2 forms), not just that form.
+- **Output guard (`rag/verify.py`):** besides the claim checks, an AI answer is rejected if it repeats a run of six words from the system prompt, names a commentary or hadith source (Ibn Kathir, al-Tabari, tafsir, hadith ...) or shows an API key. Known limit, recorded in `tests/test_injection.py`: harmless-looking free text added after a valid cited claim is not caught.
 - `al-mulk` is read as the surah's name; `man` is read as English (type مَن in Arabic).
 - The word lookup needs the spelling printed under the ayah: the database writes ayah 19 as "Wa-yaqbidn", so typing "yaqbidna" (h06) is not found; the same word typed as "wayaqbidn" or in Arabic is. Matching transliterations more loosely would fix it but is untested.
 - "fire" reaches the Blaze root (concept route, as in h17 "keepers of the fire") but not the hand-picked ayahs 6-8, which are keyed only on hell, hellfire, jahannam, jahanam, gehenna and inferno. In h17 MiniLM's top five missed ayah 8, so the model refused; TF-IDF ranks ayah 8 first.
