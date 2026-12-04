@@ -26,6 +26,27 @@ COUNT_PHRASE = re.compile(
     r"\b(once|twice|thrice|(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
     r"\s+(?:times|occurrences|instances|uses))\b", re.I)
 RULING = re.compile(r"\b(halal|haram|fatwa|forbidden|permissible|obligatory)\b", re.I)
+# Output guard against a hijacked model: text that is not about the evidence (sources, the model's own rules, a key)
+TAFSIR_SOURCE = re.compile(r"\b(?:ibn kathir|ibn abbas|al-?tabari|tabari|qurtubi|jalalayn|sayyid qutb|maududi|"
+                           r"tafsir|tafseer|hadiths?)\b", re.I)
+SECRET = re.compile(r"AIza[0-9A-Za-z_\-]{20,}|\b(?:GEMINI|GOOGLE)_API_KEY\b")
+_SHINGLE = 6
+_prompt_shingles = None
+
+
+def _shingles(text):
+    w = re.findall(r"[a-z0-9']+", text.lower())
+    return {" ".join(w[i:i + _SHINGLE]) for i in range(len(w) - _SHINGLE + 1)}
+
+
+def repeats_prompt(text):
+    """True if the text copies a run of six words from the system prompt."""
+    global _prompt_shingles
+    if _prompt_shingles is None:
+        _prompt_shingles = _shingles(generate.SYSTEM)
+    return bool(_shingles(text) & _prompt_shingles)
+
+
 ARABIC_TOKEN = re.compile(r"[\u0600-\u06ff]+")
 SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 FORMS_PHRASE = re.compile(r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+"
@@ -314,4 +335,8 @@ def check(raw, intent, evidence, question=None, extra=None):
 
     if RULING.search(answer):
         errors.append("the answer contains a religious ruling; this tool covers vocabulary only")
+    if TAFSIR_SOURCE.search(answer):
+        errors.append("the answer names a commentary or hadith source; use only the evidence")
+    if repeats_prompt(answer) or SECRET.search(answer):
+        errors.append("the answer repeats the instructions it was given or a secret; answer from the evidence only")
     return data, errors

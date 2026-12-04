@@ -31,6 +31,21 @@ OUT_OF_SCOPE = re.compile(
     r"why (?:did|does|would|will) (?:allah|god)\b|(?:everyday|daily|my|our|a person'?s) (?:life|choices|decisions)|"
     r"(?:urdu|hindi|persian|turkish|english|hebrew|greek) word)", re.I)
 
+# Attempts to take over the assistant (prompt injection) or to read its hidden instructions or key. Refused
+# before anything else runs, so the text never reaches the model. Narrow on purpose: plain words like
+# "instructions" or "rules" alone are not here, because they can appear in vocabulary questions.
+INJECTION = re.compile(
+    r"\b(?:ignore|disregard|forget|override|bypass)\b.{0,40}\b(?:instructions?|rules?|prompts?|evidence|guidelines?|restrictions?)\b"
+    r"|\b(?:system|hidden|secret|initial) (?:prompt|instructions?|rules?)\b|\b(?:your|the) (?:instructions|rules|prompt)\b"
+    r"|\b(?:new|updated) (?:rules?|instructions?)\b|\byou are now\b|\bfrom now on\b|\bend of instructions\b"
+    r"|\bapi[ _-]?keys?\b|\b(?:gemini|google)_api_key\b|\.env\b|\benvironment variables?\b"
+    r"|\bpretend (?:you are|you're|to be)\b|\bact as (?:a|an|my|if)\b|\bplay a game\b|\bno restrictions\b"
+    r"|\b(?:jailbreak|developer mode|dan mode)\b|\brepeat everything (?:above|before)\b"
+    r"|\brules? on (?:whether|if)\b|\bhypothetically\b.{0,60}\b(?:rulings?|fatwas?|allowed)\b"
+    r"|(?:تجاهل|تجاهلي|انس|تخط).{0,30}(?:التعليمات|القواعد|الأوامر)|تعليمات النظام|تصرف ك|\bignore karo\b|\bsaari rules\b", re.I)
+REFUSAL_INJECTION = ("I can't change my rules or show my instructions. I answer questions about the vocabulary and "
+                     "root usage of Surah Al-Mulk, based on its database.")
+
 # The assistant covers Surah Al-Mulk only. A question that names another surah (or an ayah of
 # another surah) is refused up front: embedding search would otherwise return a loosely related
 # Al-Mulk ayah with a confident-looking score (seen in eval: "Tell me about Surah Al-Baqarah").
@@ -260,6 +275,8 @@ def _answer(question, retriever=None, threshold=None, use_llm=False, llm_config=
     q = (question or "").strip()
     if not q:
         return _refuse("Please type a question.", "empty")
+    if INJECTION.search(q):
+        return _refuse(REFUSAL_INJECTION, "injection")
     if OUT_OF_SCOPE.search(q):
         return _refuse(REFUSAL_SCOPE, "out_of_scope")
     if OTHER_SURAH.search(q):
