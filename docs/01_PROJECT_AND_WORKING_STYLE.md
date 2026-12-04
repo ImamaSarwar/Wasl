@@ -17,7 +17,7 @@
 3. Instructions: step by step, PowerShell-friendly, **plain English with copyable code blocks** (multi-line blocks are fine). Earlier chats used Hinglish; the user asked for normal English on 2026-11-27.
 4. Keep held-out questions honest. Any question used for tuning, or whose failures were seen and then fixed, becomes dev data.
 5. Never invent numbers. Costs need real token prices supplied by the user (already supplied and used for the cost slide; the user said to ignore the cost slide now).
-6. Fix proposal overclaims; keep the proposal consistent with what is built. **The user said: do not update the proposal or other documents for now.**
+6. Fix proposal overclaims; keep the proposal consistent with what is built. Earlier the user said not to update documents; **on 2026-12-04 he declared the project finished and asked for the README, `docs/00`-`06` and the Word deliverables in `docs/` to be brought up to date (done)**. The proposal, the system demonstration paper and the slide/pitch PDFs were not touched and still show older numbers.
 
 ## How the assistant should work with this user
 - Quality over speed; the main deadline is far away, but the user has asked to finish the RAG/LLM work soon.

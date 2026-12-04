@@ -1,6 +1,6 @@
 # Wasl: Quran Root Explorer (Surah Al-Mulk)
 
-Wasl ("connection") is a web app that teaches the vocabulary of **Surah Al-Mulk** (Qur'an 67: 30 ayahs, 333 words) through Arabic roots. Hover over any word to see its root, meaning and grammar in plain English, follow the root to every related word and ayah, listen to four reciters, read the tafsir, keep notes, ask a learning assistant, and practise with quizzes that adapt to your mistakes.
+Wasl ("connection") is a web app that teaches the vocabulary of **Surah Al-Mulk** (Qur'an 67: 30 ayahs, 333 words) through Arabic roots. Hover over any word to see its root, meaning and grammar in plain English, follow the root to every related word and ayah, listen to four reciters, read the tafsir, keep notes, ask a learning assistant (a floating chat panel on every screen), and practise with quizzes that adapt to your mistakes.
 
 **Design rule:** every fact comes from a verified database. Generative AI (Gemini) only writes explanations, and a deterministic verifier checks every AI text against the database before it is shown. If the check fails, you see the database text instead.
 
@@ -13,12 +13,13 @@ Wasl ("connection") is a web app that teaches the vocabulary of **Surah Al-Mulk*
 
 ---
 
-## Current status (28 November 2026)
+## Current status (4 December 2026)
 
 | Area | Status |
 | --- | --- |
 | Reader, hover card, root tree, recitation, tafsir, notes (F1 to F6) | Built and tested |
-| Learning assistant with Gemini and verifier (F7 to F10) | Built and evaluated |
+| Learning assistant with Gemini and verifier (F7 to F10) | Built, evaluated and in the app (floating chat panel with an AI / database badge) |
+| Assistant understands words as written in an ayah (Arabic or transliteration), including words with no root; Hell and other topic words | Built and tested |
 | Root Tutor (F11) | Built; Gemini run not yet scored |
 | Quiz with AI feedback and adaptive question selection (F14) | Built and evaluated |
 | Progress dashboard (F15) | Built and tested |
@@ -26,7 +27,7 @@ Wasl ("connection") is a web app that teaches the vocabulary of **Surah Al-Mulk*
 | Goal-based lessons (F12) | Not built |
 | Root comparison view (F13) | Partly built (comparison questions in the assistant) |
 | Data cross-check (F16) | Partly built (two-source morphology diff; API sync not built) |
-| Automated tests | 223 backend + 46 frontend, all passing |
+| Automated tests | 278 backend + 51 frontend, all passing |
 | Docker, CI, public deployment, AI call logging | **Not built yet** (see "Docker" below) |
 
 ---
@@ -47,7 +48,7 @@ SQLite database (data/quran.db), read-only, built from data/raw by scripts/build
 
 | Feature | AI | What stops it from being wrong |
 | --- | --- | --- |
-| Learning assistant (`POST /api/ask`) | Gemini writes the answer; all-MiniLM-L6-v2 finds ayahs for questions that name no root | Scope gates, evidence by SQL, verifier on every claim, database answer as fallback |
+| Learning assistant (`POST /api/ask`) | Gemini writes the answer; all-MiniLM-L6-v2 finds ayahs for questions that name no root | Scope gates, evidence by SQL, verifier on every claim, database answer as fallback. Words with no root (such as الذي) are answered from the database alone, with no AI |
 | Root Tutor (`GET /api/roots/{root}/lesson`) | Gemini explains how a root forms its words | Grammar terms must be recorded facts; quotes must match; database lesson as fallback |
 | Quiz feedback (`POST /api/quiz/feedback`) | Gemini explains a wrong answer | Server re-grades; each sentence checked against the evidence for its own option; template fallback |
 | Everything else (text, roots, grammar, quiz questions and keys, adaptive selection, dashboard) | None | Deterministic code over the database or the browser's stored answers |
@@ -184,10 +185,10 @@ It will build the backend image (database built at image build time, read-only a
 
 ```bash
 pip install pytest            # once
-python -m pytest -q           # 223 backend tests
+python -m pytest -q           # 278 backend tests
 
 cd frontend
-npm test                      # 46 frontend tests
+npm test                      # 51 frontend tests
 cd ..
 ```
 
@@ -196,6 +197,9 @@ AI evaluation (results are written to `eval/results/`, which is git-ignored; Gem
 ```bash
 python eval/run_verifier.py                      # assistant verifier on 480 drafts (offline)
 python -m eval.run_baselines                     # assistant vs 4 alternatives (needs .env)
+python -m eval.run_baselines --retriever minilm --systems hybrid_llm --fresh      # 32 AI-written questions
+python -m eval.run_baselines --retriever minilm --systems hybrid_llm --heldout2   # 30 AI-written questions in the testers' style
+python scripts/debug_question.py m14             # one question: route, evidence prompt, raw reply, verifier verdict
 python -m eval.run_quiz_feedback --faulty        # quiz-feedback verifier on broken drafts (offline)
 python -m eval.run_quiz_feedback                 # Gemini quiz feedback on 60 wrong answers (needs .env)
 python -m eval.run_quiz_feedback --ratings eval/results/quiz_feedback_rating.csv   # after human rating
@@ -205,15 +209,30 @@ python -m eval.run_quiz_feedback --ratings eval/results/quiz_feedback_rating.csv
 
 | Measure | Result |
 | --- | --- |
-| Assistant, root precision / recall (170 questions) | 0.92 / 0.89 (prompt-only Gemini: 0.70 / 0.56) |
+| Assistant, root precision / recall (170 questions, 3 Dec 2026) | 0.98 / 0.97 (prompt-only Gemini, 28 Nov run: 0.70 / 0.56) |
+| Assistant, meaning-search hit (45 questions) | 42 / 45 |
 | Assistant, out-of-scope questions refused | 58 / 58 |
-| Assistant, false refusals | 12 / 112 (11%) |
+| Assistant, false refusals | 3 / 112 (3%) |
+| Assistant on questions it was not tuned on | First run on the 32 AI-written fresh questions: root 0.87 / 0.87, false refusals 3 / 24. Newer 30 AI-written questions (`heldout2`): 9 of 10 root questions exactly right, 11 / 12 meaning, 8 / 8 refusals, 2 / 22 false refusals. A human-written held-out batch was not obtained |
+| Assistant answers hand-rated (30, rated by Huzaifa) | 1 / 30 with an unsupported claim (up to 3 / 30 on a strict reading) |
 | Verifier, faulty drafts rejected | 357 / 357 (assistant), 525 / 525 (quiz feedback); no good draft rejected |
 | Quiz feedback, verified Gemini explanation shown | 60 / 60 (56 first try, 4 after one retry) |
-| Latency, median / p95 | Quiz feedback 1.1 s / 1.9 s; assistant 1.22 s / 9.70 s |
-| Cost per assistant call | about USD 0.00058 at paid-tier Gemini prices |
+| Latency, median / p95 | Quiz feedback 1.1 s / 1.9 s; assistant 1.09 s / 7.99 s (the tail is Gemini retry waits) |
+| Cost per assistant call | about USD 0.00065 at paid-tier Gemini prices (130,063 tokens in and 16,566 out over 124 calls) |
 
-Full numbers, error analysis and what is still missing are in the Product Evaluation Report.
+The 170 questions and the 32 fresh questions were used to fix problems, so their scores are development numbers; the first fresh run and `heldout2` are the more honest checks. Full numbers, error analysis and what is still missing are in the Product Evaluation Report and in `docs/04_EVALUATION_RESULTS.md`.
+
+### What the assistant understands
+
+| You type | What happens |
+| --- | --- |
+| A root or word: `kh-l-q`, `khalaqa`, `خلق`, "how often does the root of qala appear" | Root answer: occurrences, word forms with meanings, ayahs; one evidence box per word form |
+| A word exactly as it is written in an ayah, in Arabic (`أَنشَأَكُم`) or in the transliteration under the ayah (`Allazee`, `sab'a`) | Resolved to its root; if the word has no root (pronouns, particles) the answer comes from the database alone (gloss, kind of word, count, ayahs) and the badge says "Database answer." |
+| Two roots: "compare s-m-ʿ and b-ṣ-r" | Both roots' forms and shared ayahs |
+| A topic: "what does the surah say about birds?", "does this surah mention hell" | Meaning search (MiniLM); topic words with no root, such as Hell, also bring hand-picked ayahs (shown as "Also relevant") |
+| Rulings, tafsir, other surahs, personal questions | Plain refusal, no badge |
+
+Each AI answer shows a badge (AI written and checked / database answer / AI unavailable with a Try again button / failed check) so you can tell what wrote the text. The answer also shows the evidence behind it, so you can compare it with the ayahs.
 
 ---
 
@@ -221,14 +240,15 @@ Full numbers, error analysis and what is still missing are in the Product Evalua
 
 ```text
 backend/        FastAPI app (main.py), SQL queries, plain-English grammar, quiz generator
-rag/            Assistant package: gates, resolver, retrievers, evidence, Gemini client,
-                generators (assistant, Root Tutor, quiz feedback) and verifiers
+rag/            Assistant package: gates, resolver, word lookup (words.py), retrievers, evidence,
+                Gemini client, generators (assistant, Root Tutor, quiz feedback), verifiers and
+                the answer layout builder (present.py)
 frontend/       React app (Vite, d3): reader, root tree, floating assistant, quiz, dashboard, badges
 scripts/        build_db.py and data import, diff and debugging tools
 data/           raw sources, corrections.csv, CREDITS.md (quran.db is generated)
-eval/           test sets, baselines, verifier fault sets, quiz-feedback evaluation
+eval/           test sets (including fresh.jsonl and heldout2.jsonl), baselines, verifier fault sets, quiz-feedback evaluation
 tests/          backend unit tests
-docs/           project documentation
+docs/           project documentation: the Word deliverables and hand-over notes 00 to 06 (start with 00_README_START_HERE.md)
 ```
 
 ---

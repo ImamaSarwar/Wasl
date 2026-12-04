@@ -3,7 +3,7 @@
 ## Deliverables made in earlier chats
 1. **Revised proposal** `Wasl_Project_Proposal_Revised_v2.docx`: statuses marked planned/built, Table 13 counts, a preliminary results paragraph, an honest test-split statement, Table 11 S2/S3 wording, a "Known gaps" sentence, an AI declaration about question authorship, a cost assumption note, a risk-table quota note. Needs updating with final numbers later (deferred by the user). Note: the proposal's statement about question authorship must now also cover the 32 AI-written fresh questions.
 2. **Evaluation decks** (Slides artifacts): "Wasl AI Evaluation" (https://claude.ai/artifact/ShSVeMtKpv1kYwXEihAQo3) and the template-look "Wasl AI Evaluation (Template)" (https://claude.ai/artifact/MgQpWGwPs7QwW9npKvJWTt, Bungee stands in for Cheddar). Assignment 3 is submitted with the cost slide; the decks show older numbers and will need refreshing before the final.
-3. This handoff (`docs/00`–`06`).
+3. This handoff (`docs/00`–`06`), updated 2026-12-04 together with the README and the Word deliverables in `docs/` (Evaluation Report, AI Card, Architecture, API Documentation, PRD, User Guide, AI Tool Declaration). The proposal docx, paper and slide PDFs were not updated.
 
 ## Key decisions and why
 - **Three-zone threshold** so borderline meaning matches go to the LLM to judge.
@@ -36,9 +36,13 @@
 
 - **Tester feedback round (2026-11-29/12-03):** per-form layout; word lookup (`rag/words.py`); hell topic with curated ayahs [6,7,8] (hand-made, partly tuned on m03/m14/m33: say so in the paper); "Allah" guard widened; `_search_text` drops Allah/God from the retriever text; the AI/database badge; the assistant moved into Imama's floating chat panel.
 - **No prompt change in that round** on purpose, to keep the reply cache and the measured numbers valid. "how" answers and a shorter headline are left as optional prompt work.
+- **m14 regression (2026-12-03):** the hell topic made the prompt say "hell -> root سعر", the model attached that root to ayahs 6-8, and the verifier (correctly) rejected the claim. Fixed by changing only the heading above the extra ayahs, not the verifier.
 - Decision for the demo flow: rootless words are answered from the database (no AI), which is why their badge says "Database answer."
 
 ## Lessons from this project (process)
+- A prompt line that names a root for a topic word makes the model attach that root to every ayah it cites. Keep root evidence and "also close" ayahs clearly separate in the prompt.
+- Label metrics correctly: the root-question precision/recall in the eval are **ayah** precision and recall, not root accuracy (the heldout2 write-up first said "root precision" and was corrected).
+- A label can be incomplete rather than the answer wrong (heldout2 h10: ayahs 10 and 11 are correct for "punishment" but not in the label).
 - `scripts/debug_question.py` originally took question text only and defaulted to TF-IDF. An old note said "or by id", which was wrong; the assistant gave commands that searched for the literal text "m18". Now ids work and minilm is the default. Always check a script's arguments before giving a command.
 - A careless `git checkout -- .` in the assistant's scratch clone reverted its own work once; everything was rebuilt from the patch files. Never run destructive git commands on a working copy that holds uncommitted work.
 - When the assistant ran an offline system on the fresh set to test a flag, it saw failures before the real run. Do not peek at a test set you are about to run once.
@@ -54,4 +58,4 @@
 - Invent prices, costs or statistics.
 - Paste or request the API key in chat.
 - Commit or push without being asked.
-- Update the proposal, paper or slides until the user asks.
+- Update the proposal, paper or slides unless the user asks (the README, `docs/` notes and Word deliverables were updated on request on 2026-12-04).

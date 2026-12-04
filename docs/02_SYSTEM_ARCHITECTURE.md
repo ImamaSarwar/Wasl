@@ -24,6 +24,8 @@
 ## Topic words without a root: Hell
 جهنم ("Hell") is a proper noun with no root, so a question like "does this surah mention hell" used to fall to meaning search and was refused. `rag/concepts.json` now maps hell/hellfire/jahannam/jahanam/gehenna/inferno to the Blaze root (سعر), and a special `"_ayahs"` entry (skipped by the root loop) adds hand-picked ayahs [6, 7, 8] (`resolve.concept_ayahs`). They are shown as "Also relevant" in the database answer and passed to the LLM as extra evidence. **This curation was prompted by m03, m14, m33 and a tester question, so those dev results are partly tuned.**
 
+**Regression and fix (2026-12-03):** with the topic in place, m14 ("How does the surah describe the sound of Hell?") was rejected by the verifier. The prompt line `MATCHED: "hell" -> root سعر (topic word)` led the model to attach that root to ayahs 6-8, which do not contain it, and the retry dropped ayah 7. The heading above the extra ayahs in `rag/generate.py::_extra_lines` now says they are NOT part of the root evidence and must be cited as `{"ayah": N}` with no root, lemma or gloss. The verifier is unchanged (a test shows a wrong root claim is still rejected). The answer now cites [67:7] and [67:8].
+
 ## Meaning-search text
 `pipeline._search_text` removes "Allah"/"God" from the text sent to the retriever only (as a subject it adds nothing and pulled the search towards ayahs that merely contain it). The question the user typed and the answer are unchanged. If nothing else is left, the original text is used.
 
@@ -33,7 +35,7 @@ Topic words like "disbelievers" routed to root evidence and hid the real answer.
 ## Generation (`rag/generate.py`)
 - `SYSTEM` prompt, rules 1–10. Rule 1: answer from partial evidence, refuse only if nothing relevant or the question asks rulings/theology/tafsir. Rule 7: for semantic type, the evidence is candidate ayahs; refuse only if none relates. Rule 8: always cite at least one ayah. Rule 9: use the "ALSO CLOSE IN MEANING" ayahs when they help. **Rule 10 (added 2026-11-28): match by meaning, not exact words** (God/Allah/"the Most Merciful" are the same One; "promised event" = "this promise"; answer what the ayah states and say what it does not cover; does not relax rule 4: no tafsir, theology, rulings).
 - Reply is JSON: `{"refuse","answer","claims":[{ayah,root,lemma,gloss}]}`; a refusal also carries `"reason"`.
-- Functions: `_matched_line`, `_extra_lines`, `format_evidence(intent, evidence, extra=None)`, `build_user_prompt(...)`, `ask(...)`.
+- Functions: `_matched_line`, `_extra_lines` (its heading tells the model to cite those ayahs by number only), `format_evidence(intent, evidence, extra=None)`, `build_user_prompt(...)`, `ask(...)`.
 
 ## Verifier (`rag/verify.py`)
 - Checks cited ayahs, each claim's root/lemma/gloss, quoted text, counts (including count LEVEL: root/lemma/form/occurrence), Arabic words outside quotes, and rulings.
@@ -72,4 +74,7 @@ Topic words like "disbelievers" routed to root evidence and hid the real answer.
 - **"how" questions:** the surah usually states a purpose, not a manner ("how was death and life created" gets "created ... to test you" [67:2]). The AI sometimes presents the nearest ayah as the answer without saying the surah does not describe how. Possible prompt rule, needs a re-run (see `05`).
 - Typing a form like "Qul" answers for the whole root (12 occurrences, 2 forms), not just that form.
 - `al-mulk` is read as the surah's name; `man` is read as English (type مَن in Arabic).
+- The word lookup needs the spelling printed under the ayah: the database writes ayah 19 as "Wa-yaqbidn", so typing "yaqbidna" (h06) is not found; the same word typed as "wayaqbidn" or in Arabic is. Matching transliterations more loosely would fix it but is untested.
+- "fire" reaches the Blaze root (concept route, as in h17 "keepers of the fire") but not the hand-picked ayahs 6-8, which are keyed only on hell, hellfire, jahannam, jahanam, gehenna and inferno. In h17 MiniLM's top five missed ayah 8, so the model refused; TF-IDF ranks ayah 8 first.
+- Final state: the project was declared finished on 2026-12-04; nothing in this file is planned work.
 - The app uses TF-IDF for meaning questions unless `WASL_RETRIEVER=minilm` is in `.env` (code default is `tfidf`); all reported numbers are MiniLM.
