@@ -41,7 +41,7 @@ Require refusals correct to stay 58/58; compare root P/R, meaning hit (39/45 bef
 - Evaluation slides must match the final numbers (the cost slide is already done).
 
 ## Manual test checklist (run after any change to the assistant)
-Automated first: `python -m pytest -q` (350) and `cd frontend; npm test` (51). Then in the app (`uvicorn backend.main:app --reload`, `npm run dev`, `WASL_RETRIEVER=minilm` in `.env`), ask in the chat panel:
+Automated first: `python -m pytest -q` (361) and `cd frontend; npm test` (51). Then in the app (`uvicorn backend.main:app --reload`, `npm run dev`, `WASL_RETRIEVER=minilm` in `.env`), ask in the chat panel:
 | Question | Expected |
 |---|---|
 | How is the root of khalaqa used in this surah? | Headline, one evidence box per form (4 times, 2 forms), cited chips, AI badge |

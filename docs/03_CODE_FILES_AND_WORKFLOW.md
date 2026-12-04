@@ -7,7 +7,8 @@
 ## Files changed or created by the RAG/LLM owner (delivered as patches)
 | File | What |
 |---|---|
-| `rag/llm.py` | `LAST_CALL`, `_usage`, 5xx hints, cache stores latency/tokens |
+| `rag/llm.py` | `LAST_CALL`, `_usage`, 5xx hints, cache stores latency/tokens, call log (`_log`, `prompt_version`, `purpose=`) |
+| `scripts/summarise_llm_log.py`, `tests/test_llm_log.py`, `tests/conftest.py` | summary of `logs/llm_calls.jsonl`; 11 offline tests; autouse fixture that keeps tests out of the real log |
 | `rag/generate.py` | SYSTEM rules 1–10, refusal `reason`, extra/matched evidence lines |
 | `rag/verify.py` | `_canon`, `_lemma_ok`, `_index`, `_gloss_match`, `_qnorm`, `_drop_evidence_quotes`, count-level and Arabic-token checks |
 | `rag/pipeline.py` | gates, three-zone `_semantic`, `TOP_K_LLM`, `_with_llm` stats, `_shown_ayahs`, concept `extra` |
@@ -33,7 +34,7 @@
 | `scripts/make_rating_sheet.py`, `scripts/score_ratings.py` | hand-rating sheet and scorer (see `05`) |
 | `tests/` | `test_llm`, `test_baselines`, `test_gates`, `test_metrics`, `test_threezone`, `test_fuzzy`, `test_verifier_set`, `test_verifier_quotes`, `test_fresh_set`, `test_resolve_spellings`, `test_rating_sheet`, `test_words`, `test_present`, `test_concepts_hell` (includes the m14 prompt and verifier tests), `test_backend_warmup` (plus Imama's quiz/tutor tests); frontend: `answerSource.test.js`, `answerView.test.js` and Imama's |
 
-350 backend tests (about 30 s in the sandbox, about 90 s on the user's machine because MiniLM loads) and 51 frontend tests pass with the DB built.
+361 backend tests (about 30 s in the sandbox, about 90 s on the user's machine because MiniLM loads) and 51 frontend tests pass with the DB built.
 
 ## Patches, in the order they were applied
 Handoff-era (already in the zip): `wasl-llm`, `wasl-verify-fix`, `wasl-eval-baselines`, `wasl-llm-refusal-reasons`, `wasl-more-questions`, `wasl-gates-threshold`, `wasl-generated-sample`, `wasl-imama-questions`, `wasl-eval-metrics`, `wasl-approx-spelling`, `wasl-verifier-set`, `wasl-more-gates`, `wasl-skip-cached-delay`.

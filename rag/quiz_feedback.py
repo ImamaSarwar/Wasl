@@ -312,7 +312,7 @@ def feedback(question, chosen_id, use_llm=False, llm_config=None, llm_transport=
     for attempt in range(1, 3):          # first try + one regeneration with the checker's complaints
         try:
             raw = llm.generate_json(SYSTEM, build_user_prompt(question, chosen_id, case, errors),
-                                    config=cfg, transport=llm_transport)
+                                    config=cfg, transport=llm_transport, purpose="quiz_feedback")
         except llm.LLMError as e:
             return _result(case, fallback, "template", llm_error=str(e), attempts=attempt)
         texts, errors = check(generate.parse(raw), case)

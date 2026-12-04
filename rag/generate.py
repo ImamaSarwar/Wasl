@@ -95,6 +95,7 @@ def build_user_prompt(question, intent, evidence, previous_errors=None, matched=
 
 def ask(question, intent, evidence, previous_errors=None, matched=None, extra=None, **llm_kwargs):
     """Returns the model's raw reply text (JSON as a string). Raises llm.LLMError on failure."""
+    llm_kwargs.setdefault("purpose", "assistant")
     return llm.generate_json(SYSTEM, build_user_prompt(question, intent, evidence, previous_errors, matched, extra),
                              **llm_kwargs)
 

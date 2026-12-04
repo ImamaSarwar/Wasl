@@ -26,3 +26,6 @@ eval/results/
 
 # LLM reply cache (re-running the eval costs no API quota)
 .llm_cache/
+
+# AI call log (model, prompt version, latency, tokens, cost, errors per call; never the prompt or the answer)
+logs/

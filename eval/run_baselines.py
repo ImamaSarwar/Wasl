@@ -65,7 +65,7 @@ def true_total(q):
 # each system returns {"refused": bool, "cited": set, "text": str, "error": str|None}
 def sys_prompt_only(q, ctx):
     try:
-        raw = llm.generate_json(PROMPT_ONLY_SYSTEM, q["question"], config=ctx["cfg"])
+        raw = llm.generate_json(PROMPT_ONLY_SYSTEM, q["question"], config=ctx["cfg"], purpose="eval_prompt_only")
     except llm.LLMError as e:
         return {"refused": False, "cited": set(), "text": "", "error": str(e)}
     c = llm.LAST_CALL

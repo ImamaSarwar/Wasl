@@ -21,7 +21,7 @@ def main():
     print(f"provider: {cfg.provider}\nmodel:    {cfg.model}\nkey:      set ({len(cfg.api_key)} characters)")
     try:
         text = llm.generate_json('Reply with JSON only, no other text.',
-                                 'Return exactly {"ok": true, "word": "hello"}', use_cache=False, max_retries=2)
+                                 'Return exactly {"ok": true, "word": "hello"}', use_cache=False, max_retries=2, purpose="check_llm")
     except llm.LLMError as e:
         print(f"\nFAILED: {e}")
         return 1

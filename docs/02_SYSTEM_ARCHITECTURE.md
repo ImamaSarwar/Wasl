@@ -48,6 +48,7 @@ Topic words like "disbelievers" routed to root evidence and hid the real answer.
 
 ## LLM client (`rag/llm.py`)
 - Gemini REST with retries on 429/5xx, disk cache in `.llm_cache/` (checked BEFORE any network call), hints for 500/502/503/504.
+- **Call log (2026-12-05):** every `generate_json` call appends one JSON line to `logs/llm_calls.jsonl` (git-ignored): ts, provider, model, `purpose` (assistant, tutor, quiz_feedback, eval_prompt_only, check_llm), `prompt_version` (first 10 hex characters of the SHA-256 of the system prompt, so it changes when the prompt text changes), system/user character counts, temperature, status, error text, cached, attempts, latency, first_latency (for a cache hit), tokens in/out and cost_usd (needs `LLM_PRICE_IN_PER_M` and `LLM_PRICE_OUT_PER_M`; null without them; 0 for cache hits). It never holds the prompt, the answer or the key. `WASL_LLM_LOG=off` disables it, `WASL_LLM_LOG=<path>` moves it; a failure to write is swallowed so logging can never break an answer. `scripts/summarise_llm_log.py` prints the per-component table. `tests/conftest.py` points the log at a temp folder so tests never write the real one.
 - Records `LAST_CALL = {"latency","tokens_in","tokens_out","cached","measured"}`; cache entries made before timing existed are flagged `measured=False` and excluded from latency/token statistics.
 
 ## Pipeline details (`rag/pipeline.py`)

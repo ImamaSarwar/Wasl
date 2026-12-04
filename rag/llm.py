@@ -12,6 +12,10 @@ What it gives the rest of the code
   - generate_json()   -> the model's reply text, asked to be JSON. Retries on rate limits (429) / 5xx,
                          and caches replies on disk (.llm_cache/) so re-running the eval costs no free quota.
   - Everything network-related goes through `transport`, so tests can fake it without internet.
+  - Every call is logged (one JSON line) to logs/llm_calls.jsonl: model, prompt version, latency, tokens, cost,
+    retries and errors - never the prompt, the answer or the key. See scripts/summarise_llm_log.py.
+    WASL_LLM_LOG=off switches it off; WASL_LLM_LOG=<path> moves it. Cost needs LLM_PRICE_IN_PER_M and
+    LLM_PRICE_OUT_PER_M (USD per million tokens); without them cost_usd is null.
 """
 import hashlib
 import json
@@ -20,10 +24,12 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE_DIR = ROOT / ".llm_cache"
+LOG_FILE = ROOT / "logs" / "llm_calls.jsonl"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
@@ -148,12 +154,74 @@ _HINTS = {
 }
 
 
+def prompt_version(system):
+    """A short fingerprint of the system prompt: it changes whenever the prompt text changes."""
+    return hashlib.sha256(system.encode("utf-8")).hexdigest()[:10]
+
+
+def _price(name):
+    try:
+        return float(os.environ.get(name, "").strip())
+    except ValueError:
+        return None
+
+
+def _log_path():
+    setting = os.environ.get("WASL_LLM_LOG", "").strip()
+    if setting.lower() in ("off", "0", "false", "no"):
+        return None
+    return Path(setting) if setting and LOG_FILE == _DEFAULT_LOG_FILE else LOG_FILE
+
+
+_DEFAULT_LOG_FILE = LOG_FILE
+
+
+def _log(entry):
+    """Append one line to the call log. Logging must never break an answer, so every failure is swallowed."""
+    try:
+        path = _log_path()
+        if path is None:
+            return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def generate_json(system, user, *, config=None, transport=None, use_cache=True,
-                  max_retries=3, temperature=0.0, sleep=time.sleep):
-    """Ask the model for a JSON reply and return its text. Raises LLMError on failure."""
+                  max_retries=3, temperature=0.0, sleep=time.sleep, purpose=None):
+    """Ask the model for a JSON reply and return its text. Raises LLMError on failure.
+    `purpose` names the caller in the call log (assistant, tutor, quiz_feedback ...)."""
     cfg = config or get_config()
     if cfg is None:
         raise LLMError("the LLM is not configured (set LLM_API_KEY and LLM_MODEL in .env)")
+    trace = {"attempts": 0, "cached": False, "tokens_in": 0, "tokens_out": 0, "latency": 0.0}
+    started = time.perf_counter()
+    entry = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "provider": cfg.provider,
+             "model": cfg.model, "purpose": purpose or "unknown", "prompt_version": prompt_version(system),
+             "system_chars": len(system), "user_chars": len(user), "temperature": temperature}
+    try:
+        text = _generate(cfg, system, user, trace, transport=transport, use_cache=use_cache,
+                         max_retries=max_retries, temperature=temperature, sleep=sleep)
+    except LLMError as e:
+        _log({**entry, "status": "error", "error": str(e)[:300], "cached": False, "attempts": trace["attempts"],
+              "latency_s": round(time.perf_counter() - started, 3), "tokens_in": 0, "tokens_out": 0,
+              "cost_usd": 0.0})
+        raise
+    cached = bool(trace["cached"])
+    p_in, p_out = _price("LLM_PRICE_IN_PER_M"), _price("LLM_PRICE_OUT_PER_M")
+    tin, tout = trace["tokens_in"], trace["tokens_out"]
+    cost = 0.0 if cached else (round(tin * p_in / 1e6 + tout * p_out / 1e6, 6)
+                               if p_in is not None and p_out is not None else None)
+    _log({**entry, "status": "ok", "error": None, "cached": cached, "attempts": trace["attempts"],
+          "latency_s": round(time.perf_counter() - started, 3),
+          "first_latency_s": trace["latency"] if cached else None,
+          "tokens_in": tin, "tokens_out": tout, "cost_usd": cost})
+    return text
+
+
+def _generate(cfg, system, user, trace, *, transport, use_cache, max_retries, temperature, sleep):
     transport = transport or _http_transport
 
     cache_key = hashlib.sha256(json.dumps([cfg.provider, cfg.model, system, user, temperature],
@@ -164,12 +232,15 @@ def generate_json(system, user, *, config=None, transport=None, use_cache=True,
         # replies cached before timing was recorded carry no numbers: flag them instead of reporting zeros
         LAST_CALL.update(latency=hit.get("latency", 0.0), tokens_in=hit.get("tokens_in", 0),
                          tokens_out=hit.get("tokens_out", 0), cached=True, measured="latency" in hit)
+        trace.update(cached=True, tokens_in=hit.get("tokens_in", 0), tokens_out=hit.get("tokens_out", 0),
+                     latency=hit.get("latency", 0.0))
         return hit["text"]
 
     url, headers, body = _request_parts(cfg, system, user, temperature)
     last = ""
     started = time.perf_counter()
     for attempt in range(max_retries):
+        trace["attempts"] += 1
         status, text = transport(url, headers, body)
         if status == 200:
             try:
@@ -180,6 +251,7 @@ def generate_json(system, user, *, config=None, transport=None, use_cache=True,
             tin, tout = _usage(cfg.provider, parsed)
             latency = round(time.perf_counter() - started, 3)
             LAST_CALL.update(latency=latency, tokens_in=tin, tokens_out=tout, cached=False, measured=True)
+            trace.update(cached=False, tokens_in=tin, tokens_out=tout, latency=latency)
             if use_cache:
                 CACHE_DIR.mkdir(exist_ok=True)
                 cache_file.write_text(json.dumps({"model": cfg.model, "text": reply, "latency": latency,

@@ -27,9 +27,10 @@ Wasl ("connection") is a web app that teaches the vocabulary of **Surah Al-Mulk*
 | Goal-based lessons (F12) | Not built |
 | Root comparison view (F13) | Partly built (comparison questions in the assistant) |
 | Data cross-check (F16) | Partly built (two-source morphology diff; API sync not built) |
-| Automated tests | 350 backend + 51 frontend, all passing |
+| Automated tests | 361 backend + 51 frontend, all passing |
 | Prompt-injection tests | 36 attacks, all handled (offline and with Gemini, 5 Dec 2026) |
-| Docker, CI, public deployment, AI call logging | **Not built yet** (see "Docker" below) |
+| AI call log (model, prompt version, latency, tokens, cost, retries, errors per call) | Built: `logs/llm_calls.jsonl`, summary with `python scripts/summarise_llm_log.py` |
+| Docker, CI, public deployment | **Not built yet** (see "Docker" below) |
 
 ---
 
@@ -186,7 +187,7 @@ It will build the backend image (database built at image build time, read-only a
 
 ```bash
 pip install pytest            # once
-python -m pytest -q           # 350 backend tests
+python -m pytest -q           # 361 backend tests
 
 cd frontend
 npm test                      # 51 frontend tests
@@ -203,6 +204,7 @@ python -m eval.run_baselines --retriever minilm --systems hybrid_llm --heldout2 
 python scripts/debug_question.py m14             # one question: route, evidence prompt, raw reply, verifier verdict
 python -m eval.run_injection                     # 36 prompt-injection attacks, database only (no key needed)
 python -m eval.run_injection --llm               # the same with Gemini
+python scripts/summarise_llm_log.py              # calls, cache hits, errors, p50/p95 latency, tokens and cost per component
 python -m eval.run_quiz_feedback --faulty        # quiz-feedback verifier on broken drafts (offline)
 python -m eval.run_quiz_feedback                 # Gemini quiz feedback on 60 wrong answers (needs .env)
 python -m eval.run_quiz_feedback --ratings eval/results/quiz_feedback_rating.csv   # after human rating

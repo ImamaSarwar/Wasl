@@ -165,7 +165,8 @@ def lesson(root, use_llm=False, llm_config=None, llm_transport=None):
     errors = None
     for attempt in range(1, 3):          # first try + one regeneration with the checker's complaints
         try:
-            raw = llm.generate_json(SYSTEM, build_user_prompt(ev, errors), config=cfg, transport=llm_transport)
+            raw = llm.generate_json(SYSTEM, build_user_prompt(ev, errors), config=cfg, transport=llm_transport,
+                                    purpose="tutor")
         except llm.LLMError as e:
             return _result(ev, fallback, "template", llm_error=str(e), attempts=attempt)
         texts, errors = tutor_verify.check(generate.parse(raw), ev)
