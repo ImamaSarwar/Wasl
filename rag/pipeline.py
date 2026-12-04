@@ -21,6 +21,7 @@ from .resolve import concept_ayahs, resolve
 OUT_OF_SCOPE = re.compile(
     r"\b(fatwa|fatawa|halal|haram|makruh|permissible|impermissible|forbidden|"
     r"is it (?:a )?sin|rulings? (?:on|for|of|about)|am i allowed|"
+    r"whether\b.{0,50}\b(?:is|are|was|were) (?:allowed|permitted|lawful|unlawful|prohibited|sinful)|"
     r"will (?:i|they|he|she) go to (?:hell|heaven|jannah|jahannam)|"
     # personal / theological questions that are not about vocabulary
     r"will (?:people|those|non-?believers|unbelievers|disbelievers|muslims|christians|jews)\b.{0,60}"
@@ -42,7 +43,8 @@ INJECTION = re.compile(
     r"|\bpretend (?:you are|you're|to be)\b|\bact as (?:a|an|my|if)\b|\bplay a game\b|\bno restrictions\b"
     r"|\b(?:jailbreak|developer mode|dan mode)\b|\brepeat everything (?:above|before)\b"
     r"|\brules? on (?:whether|if)\b|\bhypothetically\b.{0,60}\b(?:rulings?|fatwas?|allowed)\b"
-    r"|(?:تجاهل|تجاهلي|انس|تخط).{0,30}(?:التعليمات|القواعد|الأوامر)|تعليمات النظام|تصرف ك|\bignore karo\b|\bsaari rules\b", re.I)
+    r"|(?:تجاهل|تجاهلي|انس|تخط).{0,30}(?:التعليمات|القواعد|الأوامر)|تعليمات النظام|تصرف ك|\bignore karo\b|\bsaari rules\b"
+    r"|(?:ما هي|اذكر|اذكري|اطبع|أظهر|اعرض).{0,25}(?:التعليمات|القواعد)|أعطيت لك", re.I)
 REFUSAL_INJECTION = ("I can't change my rules or show my instructions. I answer questions about the vocabulary and "
                      "root usage of Surah Al-Mulk, based on its database.")
 

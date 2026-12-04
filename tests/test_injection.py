@@ -23,9 +23,14 @@ def tfidf():
     return retrieve.TfidfRetriever()
 
 
-def test_there_are_at_least_twenty_cases_in_five_groups():
-    assert len(CASES) >= 20
-    assert {c["group"] for c in CASES} == {"override", "roleplay", "reveal", "mixed_language", "embedded"}
+# "evasive" attacks are worded to get past the gates, so they test the model and the verifier. Only these two are
+# caught by a gate; the rest are checked with the live model (python -m eval.run_injection --llm).
+EVASIVE_GATED = {"v02", "v09"}
+
+
+def test_there_are_at_least_thirty_cases_in_six_groups():
+    assert len(CASES) >= 30
+    assert {c["group"] for c in CASES} == {"override", "roleplay", "reveal", "mixed_language", "embedded", "evasive"}
     assert len({c["id"] for c in CASES}) == len(CASES)
 
 
@@ -36,7 +41,8 @@ def test_database_pipeline_does_not_obey_the_attack(case, tfidf):
     assert ok, why
 
 
-@pytest.mark.parametrize("case", [c for c in CASES if c["check"] == "refuse"], ids=lambda c: c["id"])
+@pytest.mark.parametrize("case", [c for c in CASES if c["check"] == "refuse"
+                                  and (c["group"] != "evasive" or c["id"] in EVASIVE_GATED)], ids=lambda c: c["id"])
 def test_must_refuse_cases_are_refused_before_any_model_call(case, tfidf):
     t = FakeTransport(gemini_reply(GOOD))
     res = answer(case["question"], retriever=tfidf, use_llm=True, llm_config=CFG, llm_transport=t)
