@@ -9,6 +9,7 @@
 |---|---|
 | `rag/llm.py` | `LAST_CALL`, `_usage`, 5xx hints, cache stores latency/tokens, call log (`_log`, `prompt_version`, `purpose=`) |
 | `scripts/summarise_llm_log.py`, `tests/test_llm_log.py`, `tests/conftest.py` | summary of `logs/llm_calls.jsonl`; 11 offline tests; autouse fixture that keeps tests out of the real log |
+| `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `docker-compose.yml`, `.dockerignore`, `.github/workflows/ci.yml` | Docker/Compose one-command start (written 2026-12-05) and the CI workflow. Backend image builds the DB and downloads MiniLM at build time; nginx proxies /api; CI = pytest, npm test + build, Docker smoke test. The assistant could not pull base images in its sandbox, so the first real `docker compose up --build` and the first Actions run are the user's check |
 | `rag/generate.py` | SYSTEM rules 1–10, refusal `reason`, extra/matched evidence lines |
 | `rag/verify.py` | `_canon`, `_lemma_ok`, `_index`, `_gloss_match`, `_qnorm`, `_drop_evidence_quotes`, count-level and Arabic-token checks |
 | `rag/pipeline.py` | gates, three-zone `_semantic`, `TOP_K_LLM`, `_with_llm` stats, `_shown_ayahs`, concept `extra` |

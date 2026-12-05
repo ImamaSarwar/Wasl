@@ -1,0 +1,350 @@
+diff --git a/.dockerignore b/.dockerignore
+new file mode 100644
+index 0000000..abc9fe9
+--- /dev/null
++++ b/.dockerignore
+@@ -0,0 +1,21 @@
++# Backend image build context: only backend/, rag/, scripts/, data/ and the requirements files are copied.
++# This file keeps secrets and bulk out of the context anyway.
++.git
++.github
++.venv
++.env
++.env.*
++!.env.example
++.llm_cache
++logs
++eval
++docs
++tests
++frontend
++**/__pycache__
++**/*.pyc
++*.patch
++debug_*.txt
++retrievers.txt
++data/quran.db
++data/source_diff.csv
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+new file mode 100644
+index 0000000..c8f9f94
+--- /dev/null
++++ b/.github/workflows/ci.yml
+@@ -0,0 +1,83 @@
++# Runs on every push and pull request: backend tests, frontend tests + build, and a Docker smoke test.
++# No API key is used here. All AI tests use fake models, so CI costs nothing and never touches Gemini.
++name: CI
++
++on:
++  push:
++    branches: [main]
++  pull_request:
++
++permissions:
++  contents: read
++
++concurrency:
++  group: ci-${{ github.ref }}
++  cancel-in-progress: true
++
++jobs:
++  backend:
++    name: Backend tests (pytest)
++    runs-on: ubuntu-latest
++    timeout-minutes: 20
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-python@v5
++        with:
++          python-version: "3.12"
++          cache: pip
++          cache-dependency-path: requirements*.txt
++      - name: Install (CPU-only PyTorch, then the requirements)
++        run: |
++          pip install torch --index-url https://download.pytorch.org/whl/cpu
++          pip install -r requirements-rag.txt pytest
++      - name: Build the database
++        run: python scripts/build_db.py
++      - name: Run tests
++        run: python -m pytest -q
++
++  frontend:
++    name: Frontend tests and build
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    defaults:
++      run:
++        working-directory: frontend
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-node@v4
++        with:
++          node-version: 22
++          cache: npm
++          cache-dependency-path: frontend/package-lock.json
++      - run: npm ci
++      - run: npm test
++      - run: npm run build
++
++  docker:
++    name: Docker Compose smoke test
++    runs-on: ubuntu-latest
++    timeout-minutes: 30
++    needs: [backend, frontend]
++    steps:
++      - uses: actions/checkout@v4
++      - name: Build both images
++        run: docker compose build
++      - name: Start the app and wait until it is healthy
++        run: docker compose up -d --wait --wait-timeout 240
++      - name: Check the backend directly
++        run: curl -fsS http://127.0.0.1:8000/api/health
++      - name: Check the page and the /api proxy through nginx
++        run: |
++          curl -fsS http://127.0.0.1:8080/ | grep -qi '<div id="root"'
++          curl -fsS http://127.0.0.1:8080/api/health
++      - name: Ask a question through the whole stack (no API key, so a database answer)
++        run: |
++          curl -fsS -X POST http://127.0.0.1:8080/api/ask \
++            -H 'content-type: application/json' \
++            -d '{"question":"which ayahs contain the root rahima"}' | grep -q '"answer"'
++      - name: Show container logs if anything failed
++        if: failure()
++        run: docker compose logs --no-color
++      - name: Stop
++        if: always()
++        run: docker compose down -v
+diff --git a/README.md b/README.md
+index 9f2257c..7bdc412 100644
+--- a/README.md
++++ b/README.md
+@@ -30,7 +30,9 @@ Wasl ("connection") is a web app that teaches the vocabulary of **Surah Al-Mulk*
+ | Automated tests | 361 backend + 51 frontend, all passing |
+ | Prompt-injection tests | 36 attacks, all handled (offline and with Gemini, 5 Dec 2026) |
+ | AI call log (model, prompt version, latency, tokens, cost, retries, errors per call) | Built: `logs/llm_calls.jsonl`, summary with `python scripts/summarise_llm_log.py` |
+-| Docker, CI, public deployment | **Not built yet** (see "Docker" below) |
++| Docker and Compose | Added: `docker compose up --build` (see "Docker" below) |
++| CI (GitHub Actions) | Added: `.github/workflows/ci.yml` runs backend tests, frontend tests and build, and a Docker smoke test on every push |
++| Public deployment | Not done yet |
+ 
+ ---
+ 
+@@ -173,13 +175,28 @@ Open http://localhost:5173
+ 
+ ## 4. Docker
+ 
+-**Not available yet.** The repository does not contain Dockerfiles or a Compose file as of 28 November 2026. The planned command, once they are added, is:
++One command starts the whole app (needs Docker Desktop running). From the repository root:
+ 
+ ```bash
+ docker compose up --build
+ ```
+ 
+-It will build the backend image (database built at image build time, read-only at run time) and the frontend image, and read secrets from `.env`. The deployment runbook lists the steps.
++Then open http://localhost:8080 . The API docs are at http://localhost:8000/docs and the health check at http://localhost:8000/api/health .
++
++What it starts:
++
++| Service | Image | What it does |
++| --- | --- | --- |
++| `backend` | `backend/Dockerfile` (Python 3.12) | FastAPI and the assistant. At image build time it installs CPU-only PyTorch, downloads the MiniLM model, and builds `data/quran.db` from `data/raw`. The database never changes while it runs. Runs as a normal user, not root. |
++| `frontend` | `frontend/Dockerfile` (Node 22, then nginx) | Builds the React app and serves it. nginx forwards `/api` to the backend, the same job the Vite proxy does in development. |
++
++- **The API key** comes from your `.env` file (git-ignored, never copied into an image). Without a `.env` or a key, the app still starts and gives database-only answers.
++- **Saved AI replies and the call log** live in two Docker volumes (`llm_cache`, `llm_logs`), so they survive a restart. To read the log: `docker compose exec backend python scripts/summarise_llm_log.py`
++- **The first build is slow** (several minutes: PyTorch and the model are downloaded). Later builds reuse the cache.
++- Stop with `Ctrl+C`, or `docker compose down` (add `-v` to also delete the two volumes).
++- Run `docker compose up --build` before you change the code: the images contain a copy of the code, so after an edit you need `--build` again.
++
++**CI.** `.github/workflows/ci.yml` runs on every push and pull request: (1) `pytest` on the backend, (2) `npm test` and `npm run build` on the frontend, (3) `docker compose build`, start, health checks through nginx, and one question through the whole stack. CI never uses an API key. All AI tests use fake models, so it costs nothing. See the result under the repository's Actions tab.
+ 
+ ---
+ 
+@@ -252,6 +269,8 @@ rag/            Assistant package: gates, resolver, word lookup (words.py), retr
+                 the answer layout builder (present.py)
+ frontend/       React app (Vite, d3): reader, root tree, floating assistant, quiz, dashboard, badges
+ scripts/        build_db.py and data import, diff and debugging tools
++.github/        CI workflow (tests, build, Docker smoke test)
++docker-compose.yml, backend/Dockerfile, frontend/Dockerfile, frontend/nginx.conf   one-command start
+ data/           raw sources, corrections.csv, CREDITS.md (quran.db is generated)
+ eval/           test sets (including fresh.jsonl and heldout2.jsonl), baselines, verifier fault sets, quiz-feedback evaluation
+ tests/          backend unit tests
+@@ -280,6 +299,7 @@ docs/           project documentation: the Word deliverables and hand-over notes
+ | Problem | Fix |
+ | --- | --- |
+ | `vite` is not recognised | Run `npm install` in `frontend` |
++| `docker compose` says it cannot connect to the Docker daemon | Start Docker Desktop and wait until it says it is running |
+ | Frontend shows network errors | Start the backend first; check http://127.0.0.1:8000/api/health |
+ | Every AI answer is database text | Check `LLM_API_KEY` and `LLM_MODEL` in `.env`; run `python scripts/check_llm.py`; the response's `llm_error` says why |
+ | Meaning questions are refused | Install `requirements-rag.txt` and set `WASL_RETRIEVER=minilm` |
+diff --git a/backend/Dockerfile b/backend/Dockerfile
+new file mode 100644
+index 0000000..d0de784
+--- /dev/null
++++ b/backend/Dockerfile
+@@ -0,0 +1,43 @@
++# Wasl backend: FastAPI + RAG pipeline. Build context is the repository root (see docker-compose.yml).
++FROM python:3.12-slim
++
++ENV PYTHONDONTWRITEBYTECODE=1 \
++    PYTHONUNBUFFERED=1 \
++    PIP_NO_CACHE_DIR=1 \
++    HF_HOME=/opt/hf
++
++WORKDIR /app
++
++# CPU-only PyTorch first. The default Linux wheel bundles CUDA and adds about 2 GB; we have no GPU.
++RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
++
++COPY requirements.txt requirements-rag.txt ./
++RUN pip install -r requirements-rag.txt
++
++# Download the meaning-search model now, so the running container needs no internet for it.
++RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')"
++
++COPY backend backend
++COPY rag rag
++COPY scripts scripts
++COPY data data
++
++# The database is built from data/raw here, once, and never changes while the container runs.
++RUN python scripts/build_db.py
++
++# Run as a normal user. .llm_cache and logs are writable (compose mounts volumes there).
++RUN useradd --create-home --uid 1000 wasl \
++    && mkdir -p .llm_cache logs \
++    && chown -R wasl:wasl .llm_cache logs
++USER wasl
++
++# The model is already downloaded; never reach out to Hugging Face at run time.
++ENV WASL_RETRIEVER=minilm \
++    HF_HUB_OFFLINE=1
++
++EXPOSE 8000
++
++HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
++    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"
++
++CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+diff --git a/docker-compose.yml b/docker-compose.yml
+new file mode 100644
+index 0000000..225b920
+--- /dev/null
++++ b/docker-compose.yml
+@@ -0,0 +1,32 @@
++# Run the whole app:   docker compose up --build
++# Then open http://localhost:8080   (API docs: http://localhost:8000/docs)
++# The API key comes from .env (git-ignored). Without .env or a key, the app still works with database-only answers.
++services:
++  backend:
++    build:
++      context: .
++      dockerfile: backend/Dockerfile
++    env_file:
++      - path: .env
++        required: false
++    environment:
++      WASL_RETRIEVER: ${WASL_RETRIEVER:-minilm}
++    volumes:
++      - llm_cache:/app/.llm_cache   # saved AI replies: repeated questions cost no quota
++      - llm_logs:/app/logs          # AI call log (logs/llm_calls.jsonl)
++    ports:
++      - "127.0.0.1:8000:8000"
++    restart: unless-stopped
++
++  frontend:
++    build: ./frontend
++    depends_on:
++      backend:
++        condition: service_healthy
++    ports:
++      - "8080:80"
++    restart: unless-stopped
++
++volumes:
++  llm_cache:
++  llm_logs:
+diff --git a/docs/03_CODE_FILES_AND_WORKFLOW.md b/docs/03_CODE_FILES_AND_WORKFLOW.md
+index 9ed36bb..ea9a23c 100644
+--- a/docs/03_CODE_FILES_AND_WORKFLOW.md
++++ b/docs/03_CODE_FILES_AND_WORKFLOW.md
+@@ -9,6 +9,7 @@
+ |---|---|
+ | `rag/llm.py` | `LAST_CALL`, `_usage`, 5xx hints, cache stores latency/tokens, call log (`_log`, `prompt_version`, `purpose=`) |
+ | `scripts/summarise_llm_log.py`, `tests/test_llm_log.py`, `tests/conftest.py` | summary of `logs/llm_calls.jsonl`; 11 offline tests; autouse fixture that keeps tests out of the real log |
++| `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `docker-compose.yml`, `.dockerignore`, `.github/workflows/ci.yml` | Docker/Compose one-command start (written 2026-12-05) and the CI workflow. Backend image builds the DB and downloads MiniLM at build time; nginx proxies /api; CI = pytest, npm test + build, Docker smoke test. The assistant could not pull base images in its sandbox, so the first real `docker compose up --build` and the first Actions run are the user's check |
+ | `rag/generate.py` | SYSTEM rules 1–10, refusal `reason`, extra/matched evidence lines |
+ | `rag/verify.py` | `_canon`, `_lemma_ok`, `_index`, `_gloss_match`, `_qnorm`, `_drop_evidence_quotes`, count-level and Arabic-token checks |
+ | `rag/pipeline.py` | gates, three-zone `_semantic`, `TOP_K_LLM`, `_with_llm` stats, `_shown_ayahs`, concept `extra` |
+diff --git a/docs/05_NEXT_STEPS.md b/docs/05_NEXT_STEPS.md
+index 326c705..8578bac 100644
+--- a/docs/05_NEXT_STEPS.md
++++ b/docs/05_NEXT_STEPS.md
+@@ -2,6 +2,13 @@
+ 
+ **Status 2026-12-04: the user declared the project finished.** The RAG/LLM code is complete, measured and documented (README, `docs/00`-`06`, and the Word deliverables in `docs/` were updated to match). Everything below is optional. The proposal, system demonstration paper and the slide/pitch PDFs were not updated by the assistant and still show older numbers; use `04` when they are.
+ 
++## Rubric gaps (2026-12-05), one by one
++1. Prompt-injection tests: DONE (36 cases, gate, output guard).
++2. AI call log (observability): DONE (`logs/llm_calls.jsonl`, `scripts/summarise_llm_log.py`).
++3. Docker, Compose, GitHub Actions: files written 2026-12-05. NOT yet run for real: run `docker compose up --build` and check the first Actions run is green, then update the Word docs (Architecture "Tests" and deployment rows, Evaluation Report checklist, User Guide runbook).
++4. Public deployment: not done (needs a hosting account; Imama).
++5. Fill the "group self-evaluation" columns of both rubrics and write the demo script.
++
+ ## 0. Re-measure after the 2026-11-29 changes: DONE (2026-12-03), 170 and fresh
+ Result: root 0.98/0.97, meaning hit 42/45, counts 50/50, refusals 58/58, false refusals 3/112; m03, m14 and m33 pass (details in `04`). Fresh re-run: root 1.00/1.00, meaning 8/9, refusals 8/8, false refusals 1/24 (only f24 missed). The original instructions follow.
+ 
+diff --git a/frontend/.dockerignore b/frontend/.dockerignore
+new file mode 100644
+index 0000000..d13ae3a
+--- /dev/null
++++ b/frontend/.dockerignore
+@@ -0,0 +1,3 @@
++node_modules
++dist
++**/*.test.js
+diff --git a/frontend/Dockerfile b/frontend/Dockerfile
+new file mode 100644
+index 0000000..d5c1010
+--- /dev/null
++++ b/frontend/Dockerfile
+@@ -0,0 +1,14 @@
++# Wasl frontend: build the React app, then serve it with nginx. nginx also forwards /api to the backend.
++FROM node:22-alpine AS build
++WORKDIR /app
++COPY package.json package-lock.json ./
++RUN npm ci
++COPY . .
++RUN npm run build
++
++FROM nginx:1.27-alpine
++COPY nginx.conf /etc/nginx/conf.d/default.conf
++COPY --from=build /app/dist /usr/share/nginx/html
++EXPOSE 80
++HEALTHCHECK --interval=15s --timeout=3s --retries=5 \
++    CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
+diff --git a/frontend/nginx.conf b/frontend/nginx.conf
+new file mode 100644
+index 0000000..77b3670
+--- /dev/null
++++ b/frontend/nginx.conf
+@@ -0,0 +1,19 @@
++server {
++    listen 80;
++    server_name _;
++    root /usr/share/nginx/html;
++    index index.html;
++
++    # Same job as the Vite dev proxy: the browser only ever talks to this server, so there is no CORS.
++    location /api/ {
++        proxy_pass http://backend:8000;
++        proxy_set_header Host $host;
++        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
++        proxy_set_header X-Forwarded-Proto $scheme;
++        proxy_read_timeout 90s;   # an AI answer can take 10-20 s
++    }
++
++    location / {
++        try_files $uri $uri/ /index.html;
++    }
++}

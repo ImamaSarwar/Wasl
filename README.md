@@ -30,7 +30,9 @@ Wasl ("connection") is a web app that teaches the vocabulary of **Surah Al-Mulk*
 | Automated tests | 361 backend + 51 frontend, all passing |
 | Prompt-injection tests | 36 attacks, all handled (offline and with Gemini, 5 Dec 2026) |
 | AI call log (model, prompt version, latency, tokens, cost, retries, errors per call) | Built: `logs/llm_calls.jsonl`, summary with `python scripts/summarise_llm_log.py` |
-| Docker, CI, public deployment | **Not built yet** (see "Docker" below) |
+| Docker and Compose | Added: `docker compose up --build` (see "Docker" below) |
+| CI (GitHub Actions) | Added: `.github/workflows/ci.yml` runs backend tests, frontend tests and build, and a Docker smoke test on every push |
+| Public deployment | Not done yet |
 
 ---
 
@@ -173,13 +175,28 @@ Open http://localhost:5173
 
 ## 4. Docker
 
-**Not available yet.** The repository does not contain Dockerfiles or a Compose file as of 28 November 2026. The planned command, once they are added, is:
+One command starts the whole app (needs Docker Desktop running). From the repository root:
 
 ```bash
 docker compose up --build
 ```
 
-It will build the backend image (database built at image build time, read-only at run time) and the frontend image, and read secrets from `.env`. The deployment runbook lists the steps.
+Then open http://localhost:8080 . The API docs are at http://localhost:8000/docs and the health check at http://localhost:8000/api/health .
+
+What it starts:
+
+| Service | Image | What it does |
+| --- | --- | --- |
+| `backend` | `backend/Dockerfile` (Python 3.12) | FastAPI and the assistant. At image build time it installs CPU-only PyTorch, downloads the MiniLM model, and builds `data/quran.db` from `data/raw`. The database never changes while it runs. Runs as a normal user, not root. |
+| `frontend` | `frontend/Dockerfile` (Node 22, then nginx) | Builds the React app and serves it. nginx forwards `/api` to the backend, the same job the Vite proxy does in development. |
+
+- **The API key** comes from your `.env` file (git-ignored, never copied into an image). Without a `.env` or a key, the app still starts and gives database-only answers.
+- **Saved AI replies and the call log** live in two Docker volumes (`llm_cache`, `llm_logs`), so they survive a restart. To read the log: `docker compose exec backend python scripts/summarise_llm_log.py`
+- **The first build is slow** (several minutes: PyTorch and the model are downloaded). Later builds reuse the cache.
+- Stop with `Ctrl+C`, or `docker compose down` (add `-v` to also delete the two volumes).
+- Run `docker compose up --build` before you change the code: the images contain a copy of the code, so after an edit you need `--build` again.
+
+**CI.** `.github/workflows/ci.yml` runs on every push and pull request: (1) `pytest` on the backend, (2) `npm test` and `npm run build` on the frontend, (3) `docker compose build`, start, health checks through nginx, and one question through the whole stack. CI never uses an API key. All AI tests use fake models, so it costs nothing. See the result under the repository's Actions tab.
 
 ---
 
@@ -252,6 +269,8 @@ rag/            Assistant package: gates, resolver, word lookup (words.py), retr
                 the answer layout builder (present.py)
 frontend/       React app (Vite, d3): reader, root tree, floating assistant, quiz, dashboard, badges
 scripts/        build_db.py and data import, diff and debugging tools
+.github/        CI workflow (tests, build, Docker smoke test)
+docker-compose.yml, backend/Dockerfile, frontend/Dockerfile, frontend/nginx.conf   one-command start
 data/           raw sources, corrections.csv, CREDITS.md (quran.db is generated)
 eval/           test sets (including fresh.jsonl and heldout2.jsonl), baselines, verifier fault sets, quiz-feedback evaluation
 tests/          backend unit tests
@@ -280,6 +299,7 @@ docs/           project documentation: the Word deliverables and hand-over notes
 | Problem | Fix |
 | --- | --- |
 | `vite` is not recognised | Run `npm install` in `frontend` |
+| `docker compose` says it cannot connect to the Docker daemon | Start Docker Desktop and wait until it says it is running |
 | Frontend shows network errors | Start the backend first; check http://127.0.0.1:8000/api/health |
 | Every AI answer is database text | Check `LLM_API_KEY` and `LLM_MODEL` in `.env`; run `python scripts/check_llm.py`; the response's `llm_error` says why |
 | Meaning questions are refused | Install `requirements-rag.txt` and set `WASL_RETRIEVER=minilm` |

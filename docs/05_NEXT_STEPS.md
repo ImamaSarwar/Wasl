@@ -2,6 +2,13 @@
 
 **Status 2026-12-04: the user declared the project finished.** The RAG/LLM code is complete, measured and documented (README, `docs/00`-`06`, and the Word deliverables in `docs/` were updated to match). Everything below is optional. The proposal, system demonstration paper and the slide/pitch PDFs were not updated by the assistant and still show older numbers; use `04` when they are.
 
+## Rubric gaps (2026-12-05), one by one
+1. Prompt-injection tests: DONE (36 cases, gate, output guard).
+2. AI call log (observability): DONE (`logs/llm_calls.jsonl`, `scripts/summarise_llm_log.py`).
+3. Docker, Compose, GitHub Actions: files written 2026-12-05. NOT yet run for real: run `docker compose up --build` and check the first Actions run is green, then update the Word docs (Architecture "Tests" and deployment rows, Evaluation Report checklist, User Guide runbook).
+4. Public deployment: not done (needs a hosting account; Imama).
+5. Fill the "group self-evaluation" columns of both rubrics and write the demo script.
+
 ## 0. Re-measure after the 2026-11-29 changes: DONE (2026-12-03), 170 and fresh
 Result: root 0.98/0.97, meaning hit 42/45, counts 50/50, refusals 58/58, false refusals 3/112; m03, m14 and m33 pass (details in `04`). Fresh re-run: root 1.00/1.00, meaning 8/9, refusals 8/8, false refusals 1/24 (only f24 missed). The original instructions follow.
 

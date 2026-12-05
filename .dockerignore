@@ -1,0 +1,21 @@
+# Backend image build context: only backend/, rag/, scripts/, data/ and the requirements files are copied.
+# This file keeps secrets and bulk out of the context anyway.
+.git
+.github
+.venv
+.env
+.env.*
+!.env.example
+.llm_cache
+logs
+eval
+docs
+tests
+frontend
+**/__pycache__
+**/*.pyc
+*.patch
+debug_*.txt
+retrievers.txt
+data/quran.db
+data/source_diff.csv
